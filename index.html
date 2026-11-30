@@ -726,6 +726,30 @@ tr.vx-painel td{background:var(--sunken)}
   .menu-bt:focus-visible{outline:2px solid var(--red)}
   .wrap{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}.wrap{grid-template-columns:minmax(0,1fr)}.wrap>*{min-width:0}.cards3,.home-kpis{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Faturamento: botões Excel e PDF e o relatório impresso (30/11/2026) */
+.fat-exp{display:flex;gap:6px;align-self:end;margin-left:auto}
+#relPrint{display:none}
+@media print{
+  body.imprime-rel>*:not(#relPrint){display:none!important}
+  body.imprime-rel #relPrint{display:block;font:11px/1.4 var(--fonte,system-ui),sans-serif;color:#1a1a1a}
+  #relPrint header h1{font-size:20px;margin:0 0 2px}#relPrint header p{margin:0 0 14px;color:#555}
+  #relPrint h2{font-size:14px;margin:18px 0 6px}
+  #relPrint .rel-k{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  #relPrint .rel-k div{border:1px solid #ccc;border-radius:10px;padding:10px 12px;display:grid;gap:2px}
+  #relPrint .rel-k div.forte{border:2px solid #b22222}
+  #relPrint .rel-k span{color:#555}#relPrint .rel-k b{font-size:17px}#relPrint .rel-k small{color:#666}
+  #relPrint table{width:100%;border-collapse:collapse}
+  #relPrint th,#relPrint td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}
+  #relPrint th{border-bottom:1.5px solid #888;font-weight:700}
+  #relPrint .num{text-align:right;white-space:nowrap}
+  #relPrint td.graf{width:22%}#relPrint td.graf i{display:block;height:9px;background:#b22222;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #relPrint td.prod{font-size:10px;color:#444}
+  #relPrint tr.tot td{font-weight:700;border-top:1.5px solid #888;border-bottom:0}
+  #relPrint tr{break-inside:avoid}#relPrint thead{display:table-header-group}
+  #relPrint footer{margin-top:14px;font-size:9.5px;color:#666}#relPrint .vazio{color:#666}
+  @page{size:A4 portrait;margin:12mm}
+}
 </style>
 
 <div class="app">

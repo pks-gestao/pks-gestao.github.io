@@ -117,13 +117,10 @@ function renderFaturamento(){
   const soma=(rs,k)=>rs.reduce((a,r)=>a+(+r[k]||0),0);
   const base=L.filter(l=>noPeriodo('fat',l.data)&&(cli==='todos'||l.destNome===cli));
   const rec=soma(base.filter(l=>tipoCfop(l.cfop).t==='Receita'),'total'),outras=soma(base.filter(l=>tipoCfop(l.cfop).t!=='Receita'),'total');
-  let dev=null;const je=M.dados.entradas;
-  if(je){const C=je.colunas,iC=C.indexOf('Cod. Fiscal'),iT=C.indexOf('Vlr.Total'),iI=C.indexOf('Vlr.IPI'),iD=C.indexOf('DT Emissao'),iDg=C.indexOf('DT Digitacao'),iN=C.indexOf('Nome Fornecedor');
-    const pc=cli==='todos'?'':cli.split(/\s+/)[0].toUpperCase();
-    dev=je.linhas.filter(r=>{const c=String(r[iC]||'');return '12'.includes(c[0])&&['201','202','410','411'].includes(c.slice(1))&&noPeriodo('fat',String(r[iD]||r[iDg]||'').slice(0,10))&&(!pc||String(r[iN]||'').toUpperCase().includes(pc))}).reduce((a,r)=>a+(+r[iT]||0)+(+r[iI]||0),0)}
-  else carregar('entradas').then(()=>{if(M.atual==='faturamento')rerender()}).catch(()=>{});
+  const DV=devolucoesFat(cli);const dev=DV?DV.filter(d=>noPeriodo('fat',d.data)).reduce((a,d)=>a+d.valor,0):null;
+  if(!DV)carregar('entradas').then(()=>{if(M.atual==='faturamento')rerender()}).catch(()=>{});
   let h=`<div class="cards3 fat-kpis"><div class="card-k verde"><span>Faturamento</span><b>${brl0(rec)}</b><small class="muted">CFOPs de receita</small></div><div class="card-k"><span>Devoluções de clientes</span><b>${dev===null?'…':brl0(dev)}</b><small class="muted">Entradas com CFOP x201, x202, x410, x411</small></div><div class="card-k"><span>Faturamento líquido</span><b>${dev===null?'…':brl0(rec-dev)}</b><small class="muted">Faturamento menos devoluções</small></div></div>${grafFat(L.filter(l=>cli==='todos'||l.destNome===cli))}
-  <div class="tools filtros">${periodoUI('fat')}${selUI('fat_cli',[['todos','Todos os clientes'],...PRINCIPAIS.map(([k,l])=>[clientes.find(c=>c.includes(k))||k,'★ '+l]),...clientes.map(c=>[c,c])],'Cliente')}${filtroClasseUI('fat')}${buscaUI('fat','Nota, produto, cliente')}</div>
+  <div class="tools filtros">${periodoUI('fat')}${selUI('fat_cli',[['todos','Todos os clientes'],...PRINCIPAIS.map(([k,l])=>[clientes.find(c=>c.includes(k))||k,'★ '+l]),...clientes.map(c=>[c,c])],'Cliente')}${filtroClasseUI('fat')}${buscaUI('fat','Nota, produto, cliente')}<div class="fat-exp"><button type="button" class="bt" id="fatExcel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Excel</button><button type="button" class="bt" id="fatPdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>PDF</button></div></div>
   <div class="tools"><div class="seg" role="group" aria-label="Visão">${[['notas','Notas'],['itens','Itens das notas'],['cliente','Por cliente'],['produto','Por produto'],['mes','Por mês'],['cfop','Por CFOP']].map(([k,l])=>`<button data-fv="${k}" aria-pressed="${vis===k}">${l}</button>`).join('')}</div>
   <span class="small muted">${F.length.toLocaleString('pt-BR')} itens · R$ ${brl(soma(F,'total'))} · Qtd. ${num(soma(F,'q'),3)} · Fonte: Qive, notas emitidas, atualizado em ${dt(M.dados.faturamento.geradoEm.slice(0,10))}</span></div>`;
   const tipoCel=r=>{const t=tipoCfop(r.cfop);return `<span class="pill ${t.cl}" title="${esc(CFOP_DESC[r.cfop]||'')}">${t.t}</span>`};
@@ -163,6 +160,73 @@ function renderFaturamento(){
     h+=tabela('fat_'+vis,cols,R,{ordem:vis==='mes'?'k':'total',desc:vis!=='mes',cls:'compacto fit',total:rs=>`<td colspan="${vis==='produto'?2:1}"><b>Total</b></td><td class="num"><b>${num(soma(rs,'q'),3)}</b></td><td class="num"><b>${brl(soma(rs,'total'))}</b></td><td></td><td colspan="${vis!=='cliente'?3:2}"></td>`});
   }
   box.innerHTML=h;
+}
+
+/* Devoluções de clientes (entradas com CFOP x201, x202, x410, x411), uma linha por nota de devolução.
+   Valor = total + IPI. Filtra pelo cliente pela primeira palavra do nome; sem nome na entrada, busca o cliente pela nota original no faturamento.
+   Devolve null enquanto as entradas não carregaram. */
+function devolucoesFat(cli){
+  const je=M.dados.entradas;if(!je)return null;
+  const C=je.colunas,ix=k=>C.indexOf(k),iC=ix('Cod. Fiscal'),iT=ix('Vlr.Total'),iI=ix('Vlr.IPI'),iD=ix('DT Emissao'),iDg=ix('DT Digitacao'),iN=ix('Nome Fornecedor'),iDoc=ix('Documento'),iS=ix('Serie'),iF=ix('Forn/Cliente'),iO=ix('Docto. Orig.'),iP=ix('Desc.Produto'),iQ=ix('Quantidade');
+  const porNota=new Map();for(const l of fatLinhas()||[])porNota.set(String(+l.nota||l.nota),l.destNome);
+  const pc=cli==='todos'?'':cli.split(/\s+/)[0].toUpperCase(),g=new Map();
+  for(const r of je.linhas){const c=String(r[iC]||'');if(!('12'.includes(c[0])&&['201','202','410','411'].includes(c.slice(1))))continue;
+    const nome=String(r[iN]||'').trim()||porNota.get(String(+r[iO]||r[iO]||''))||'Cliente '+String(r[iF]||'');
+    if(pc&&!nome.toUpperCase().includes(pc))continue;
+    const k=[r[iDoc],r[iS],r[iF]].join('|'),o=g.get(k)||{data:String(r[iD]||r[iDg]||'').slice(0,10),nota:String(r[iDoc]??''),serie:String(r[iS]??''),cli:nome,cfop:c,orig:new Set(),itens:0,q:0,valor:0,prod:[]};
+    o.valor+=(+r[iT]||0)+(+r[iI]||0);o.itens++;o.q+=+r[iQ]||0;if(r[iO])o.orig.add(String(r[iO]));if(o.prod.length<3)o.prod.push(String(r[iP]||''));g.set(k,o)}
+  return [...g.values()].map(o=>({...o,orig:[...o.orig].join(', ')})).sort((a,b)=>b.data.localeCompare(a.data)||b.nota.localeCompare(a.nota));
+}
+/* Relatório do Faturamento para Excel e PDF (pedido do Chai, 30/11/2026): o topo da tela, o faturamento por mês e as devoluções,
+   com o mesmo período e cliente escolhidos na tela. */
+function relatorioFat(){
+  const L=fatLinhas(),DV=devolucoesFat(ui('fat_cli','todos'));if(!L||!DV)return null;
+  const cli=ui('fat_cli','todos'),p=ui('per_fat',()=>({de:ano+'-01-01',ate:hojeISO,modo:'ano'}));
+  const base=L.filter(l=>noPeriodo('fat',l.data)&&(cli==='todos'||l.destNome===cli)),rec=base.filter(l=>tipoCfop(l.cfop).t==='Receita');
+  const dev=DV.filter(d=>noPeriodo('fat',d.data));
+  const fat=rec.reduce((a,l)=>a+l.total,0),dv=dev.reduce((a,d)=>a+d.valor,0);
+  const meses=new Map();const mesDe=m=>meses.get(m)||meses.set(m,{mes:m,fat:0,dev:0,notas:new Set(),cli:new Set(),nDev:0}).get(m);
+  /* todos os meses do período, mesmo sem nota */
+  for(let d=isoDe((p.de||ano+'-01-01').slice(0,7)+'-01');isoD(d).slice(0,7)<=(p.ate||hojeISO).slice(0,7);d.setMonth(d.getMonth()+1))mesDe(isoD(d).slice(0,7));
+  for(const l of rec){const o=mesDe(l.data.slice(0,7));o.fat+=l.total;o.notas.add(l.chave);o.cli.add(l.destNome)}
+  for(const d of dev){const o=mesDe(d.data.slice(0,7));o.dev+=d.valor;o.nDev++}
+  const M_=[...meses.values()].sort((a,b)=>a.mes.localeCompare(b.mes)).map(o=>({mes:o.mes,nome:MESES[+o.mes.slice(5)-1]+'/'+o.mes.slice(0,4),fat:o.fat,dev:o.dev,liq:o.fat-o.dev,notas:o.notas.size,clientes:o.cli.size,nDev:o.nDev}));
+  return {periodo:perTexto(p),cliente:cli==='todos'?'Todos os clientes':cli,atualizado:dt(M.dados.faturamento.geradoEm.slice(0,10)),
+    fat,dev:dv,liq:fat-dv,pctDev:fat?dv/fat:0,notas:new Set(rec.map(l=>l.chave)).size,clientes:new Set(rec.map(l=>l.destNome)).size,meses:M_,devolucoes:dev};
+}
+const nomeArqFat=r=>('faturamento-'+r.periodo+(r.cliente==='Todos os clientes'?'':'-'+r.cliente.split(/\s+/)[0])).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/-+$/,'');
+function exportaFatExcel(){
+  const r=relatorioFat();if(!r){toast('Aguarde: o faturamento e as devoluções ainda estão carregando.');return}
+  const q=v=>typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lin=a=>a.map(q).join(';');
+  const L=[lin(['Faturamento PKS']),lin(['Período',r.periodo]),lin(['Cliente',r.cliente]),lin(['Atualizado em',r.atualizado]),'',
+    lin(['Resumo','Valor (R$)']),lin(['Faturamento',r.fat]),lin(['Devoluções de clientes',r.dev]),lin(['Faturamento líquido',r.liq]),lin(['Devoluções sobre o faturamento (%)',r.pctDev*100]),lin(['Notas de venda',r.notas]),lin(['Clientes',r.clientes]),'',
+    lin(['Faturamento por mês']),lin(['Mês','Faturamento (R$)','Devoluções (R$)','Faturamento líquido (R$)','Notas','Clientes','Notas de devolução']),
+    ...r.meses.map(m=>lin([m.nome,m.fat,m.dev,m.liq,m.notas,m.clientes,m.nDev])),
+    lin(['Total',r.fat,r.dev,r.liq,r.notas,r.clientes,r.devolucoes.length]),'',
+    lin(['Devoluções de clientes']),lin(['Emissão','Nota','Série','Cliente','CFOP','Nota original','Itens','Quantidade','Produtos','Valor com IPI (R$)']),
+    ...r.devolucoes.map(d=>lin([dt(d.data),d.nota,d.serie,d.cli,d.cfop,d.orig,d.itens,d.q,d.prod.join(' / ')+(d.itens>3?' …':''),d.valor])),
+    lin(['Total','','','','','',r.devolucoes.reduce((a,d)=>a+d.itens,0),r.devolucoes.reduce((a,d)=>a+d.q,0),'',r.dev])];
+  baixaCsv(nomeArqFat(r)+'.csv',String.fromCharCode(65279)+L.join(String.fromCharCode(13,10)));
+}
+function exportaFatPdf(){
+  const r=relatorioFat();if(!r){toast('Aguarde: o faturamento e as devoluções ainda estão carregando.');return}
+  const R=v=>'R$ '+brl(v),n=v=>(+v||0).toLocaleString('pt-BR');
+  const max=Math.max(1,...r.meses.map(m=>m.fat));
+  const h=`<header><h1>Faturamento PKS</h1><p>${esc(r.periodo)} · ${esc(r.cliente)} · atualizado em ${esc(r.atualizado)}</p></header>
+  <section class="rel-k"><div class="forte"><span>Faturamento</span><b>${R(r.fat)}</b><small>${n(r.notas)} notas · ${n(r.clientes)} clientes</small></div><div><span>Devoluções de clientes</span><b>${R(r.dev)}</b><small>${(r.pctDev*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}% do faturamento</small></div><div><span>Faturamento líquido</span><b>${R(r.liq)}</b><small>Faturamento menos devoluções</small></div></section>
+  <h2>Faturamento por mês</h2><table><thead><tr><th>Mês</th><th class="num">Faturamento</th><th class="graf"></th><th class="num">Devoluções</th><th class="num">Líquido</th><th class="num">Notas</th><th class="num">Clientes</th></tr></thead><tbody>
+  ${r.meses.map(m=>`<tr><td>${esc(m.nome)}</td><td class="num">${R(m.fat)}</td><td class="graf"><i style="width:${(m.fat/max*100).toFixed(1)}%"></i></td><td class="num">${m.dev?R(m.dev):'–'}</td><td class="num">${R(m.liq)}</td><td class="num">${n(m.notas)}</td><td class="num">${n(m.clientes)}</td></tr>`).join('')}
+  <tr class="tot"><td>Total</td><td class="num">${R(r.fat)}</td><td></td><td class="num">${R(r.dev)}</td><td class="num">${R(r.liq)}</td><td class="num">${n(r.notas)}</td><td class="num">${n(r.clientes)}</td></tr></tbody></table>
+  <h2>Devoluções de clientes</h2>${r.devolucoes.length?`<table><thead><tr><th>Emissão</th><th>Nota</th><th>Cliente</th><th>CFOP</th><th>Nota original</th><th>Produtos</th><th class="num">Itens</th><th class="num">Valor com IPI</th></tr></thead><tbody>
+  ${r.devolucoes.map(d=>`<tr><td>${dt(d.data)}</td><td>${esc(d.nota)}</td><td>${esc(d.cli)}</td><td>${esc(d.cfop)}</td><td>${esc(d.orig)}</td><td class="prod">${esc(d.prod.join(' / '))}${d.itens>3?' …':''}</td><td class="num">${n(d.itens)}</td><td class="num">${R(d.valor)}</td></tr>`).join('')}
+  <tr class="tot"><td colspan="6">${n(r.devolucoes.length)} nota${r.devolucoes.length===1?'':'s'} de devolução</td><td class="num">${n(r.devolucoes.reduce((a,d)=>a+d.itens,0))}</td><td class="num">${R(r.dev)}</td></tr></tbody></table>`:'<p class="vazio">Nenhuma devolução no período.</p>'}
+  <footer>Fonte: Qive (notas emitidas) e Protheus (entradas de devolução, CFOP x201, x202, x410, x411; valor com IPI).</footer>`;
+  document.getElementById('relPrint')?.remove();
+  const d=document.createElement('div');d.id='relPrint';d.innerHTML=h;document.body.appendChild(d);document.body.classList.add('imprime-rel');
+  const tit=document.title;document.title=nomeArqFat(r);
+  const fim=()=>{document.body.classList.remove('imprime-rel');d.remove();document.title=tit;removeEventListener('afterprint',fim)};
+  addEventListener('afterprint',fim);setTimeout(()=>window.print(),50);
 }
 
 /* ---------- Faturamento › Formação de preço: margem de contribuição por produto (modelo da Formação de Preço do Gestão Vaeso, pedido do Chai, 23/11/2026) ----------
@@ -1213,6 +1277,8 @@ document.addEventListener('click',e=>{
   const mv=t.closest('[data-mcv]');if(mv){M.ui.mc_vis=mv.dataset.mcv;rerender();return}
   if(t.closest('#mcExport')){exportaMC();return}
   if(t.closest('#fpvExcel')){exportaFpv();return}
+  if(t.closest('#fatExcel')){exportaFatExcel();return}
+  if(t.closest('#fatPdf')){exportaFatPdf();return}
   if(t.closest('#fpvPdf')){window.print();return}
   const fx=t.closest('[data-fpvexp]');if(fx){const s=ui('fpv_exp',()=>new Set());const k=fx.dataset.fpvexp;s.has(k)?s.delete(k):s.add(k);rerender();document.querySelector(`[data-fpvexp="${k}"]`)?.focus();return}
   const fq=t.closest('[data-fpvq]');if(fq){const [k,cod]=fq.dataset.fpvq.split('|');const a=M.ui.fpv_q;const abre=!(a&&a.k===k&&a.cod===cod);M.ui.fpv_q=abre?{k,cod}:null;M._fpvVolta=fq.dataset.fpvq;rerender();if(abre)document.querySelector('.fpv-gav .fpv-x')?.focus();return}
