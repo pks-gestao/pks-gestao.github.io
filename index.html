@@ -779,6 +779,62 @@ table.tp-tab .num{text-align:right}
 .tp-preco small{color:inherit;font-weight:700;margin-right:4px}
 .tp-preco{background:rgba(20,22,26,.06);color:var(--ink)}[data-theme="dark"] .tp-preco{background:rgba(255,255,255,.08)}
 @media (max-width:600px){.tp-filtros select{min-width:0;width:100%}.tp-filtros .campo{flex:1 1 100%}}
+/* ===== Identidade visual dez/2026 (pedido do Chai, 01/12/2026, anexo "Indicadores comerciais › Faturamento") =====
+   Vale para todas as abas e para as novas: fundo cinza com faixas diagonais e canto vermelho no alto à direita,
+   cabeçalho com sobretítulo cinza e traço vermelho sob o título, cartões brancos arredondados com sombra leve,
+   KPI com faixa colorida à esquerda e ícone em círculo (cardK em modulos.js), seletor em pílula com o ativo vermelho
+   e colunas do gráfico em vermelho degradê. Tela nova: use .card-k/cardK, .nfa-painel e .seg, sem estilo próprio de cartão. */
+:root{--bg:#f2f3f5;--panel:#ffffff;--card-r:16px;--sombra:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.07);--deco-a:rgba(255,255,255,.75);--deco-b:rgba(20,22,26,.035)}
+:root[data-theme="dark"]{--bg:#1c1e21;--panel:#27292d;--sombra:0 1px 2px rgba(0,0,0,.3),0 10px 26px rgba(0,0,0,.28);--deco-a:rgba(255,255,255,.035);--deco-b:rgba(255,255,255,.02)}
+body{background:var(--bg)}
+.wrap{position:relative;isolation:isolate}
+.wrap::before{content:"";position:absolute;top:58px;right:0;width:min(560px,60vw);height:210px;z-index:-1;pointer-events:none;
+  background:linear-gradient(225deg,var(--red) 0 15%,transparent 15% 22%,var(--deco-a) 22% 40%,var(--deco-b) 40% 58%,transparent 58%);
+  clip-path:polygon(18% 0,100% 0,100% 100%,62% 100%)}
+.topo{padding:14px 0 6px}
+.topo .olho,.topo.topo-home .olho{font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.topo h2,.topo.topo-home h2{font:700 34px/1.1 var(--body);letter-spacing:-.015em;color:var(--ink)}
+.topo h2::after{content:"";display:block;width:44px;height:3px;border-radius:2px;background:var(--red);margin-top:8px}
+.topo.topo-home::after{display:none}
+.card-k,.home-kpi,.home-card,.home-banner,.nfa-painel,.cnf-card,.fp-card,.cfg-user,.vx-ordem,.tp-card{background:var(--panel);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:var(--card-r);box-shadow:var(--sombra)}
+.cards3{gap:18px}
+.card-k{border-left:4px solid var(--red);padding:18px 22px;gap:4px;align-content:center}
+.card-k:nth-child(3n+2){border-left-color:var(--ink)}
+.card-k.verde{border-left-color:var(--red)}
+.card-k>span:not(.k-ico){font:600 15px var(--body);letter-spacing:0;text-transform:none;color:var(--ink)}
+.card-k>b{font:700 clamp(21px,1.1vw + 13px,30px)/1.15 var(--body);white-space:nowrap;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.card-k>small{font-size:13px}
+.card-k:has(>.k-ico){grid-template-columns:auto minmax(0,1fr);column-gap:18px}
+.card-k>.k-ico{grid-row:1/span 3;align-self:center;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--sunken);color:var(--ink)}
+.card-k:not(:nth-child(3n+2))>.k-ico{background:var(--red-bg);color:var(--red)}
+.card-k>.k-ico svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.card-k>:not(.k-ico){grid-column:auto}
+.home-kpi:first-child{border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-left:4px solid var(--red)}
+.home-kpi{border-left:4px solid var(--red)}.home-kpi:nth-child(3n+2){border-left-color:var(--ink)}
+.home-kpi .ico{width:40px;height:40px;border-radius:50%;background:var(--red-bg);color:var(--red)}
+.home-kpi:nth-child(3n+2) .ico{background:var(--sunken);color:var(--ink)}
+.nfa-painel{padding:18px 22px}
+.nfa-painel h3,.fat-graf-cab h3{font:700 18px var(--body);display:flex;align-items:center;gap:9px}
+.fat-graf-cab h3::before{content:"";width:18px;height:16px;flex:none;background:linear-gradient(var(--red),var(--red)) 0 100%/4px 55% no-repeat,linear-gradient(var(--red),var(--red)) 7px 100%/4px 100% no-repeat,linear-gradient(var(--red),var(--red)) 14px 100%/4px 75% no-repeat}
+.seg{display:inline-flex;gap:2px;padding:3px;border:0;border-radius:999px;background:var(--sunken);overflow:visible}
+.seg button{border-radius:999px;padding:7px 18px;font:500 13.5px var(--body);color:var(--ink)}
+.seg button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.seg button[aria-pressed="true"]{background:var(--red);color:#fff;font-weight:600}
+.per-pop summary{border-radius:999px;padding:9px 16px;gap:8px;box-shadow:var(--sombra);border-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.per-pop summary svg{stroke:var(--ink)}
+.fat-graf .nfa-bar i{background:linear-gradient(180deg,#d71f26,#a5161c);border-radius:5px 5px 0 0}
+:root[data-theme="dark"] .fat-graf .nfa-bar i{background:linear-gradient(180deg,#e3262d,#9e1a1f)}
+.fat-graf .nfa-bar small{font:700 12.5px var(--body);color:var(--ink);white-space:nowrap}
+.fat-graf .nfa-barras{height:240px;gap:18px;background:repeating-linear-gradient(to top,transparent 0 47px,color-mix(in srgb,var(--line) 70%,transparent) 47px 48px)}
+.fat-graf .nfa-barras.densa{gap:3px}
+.bt{border-radius:999px}
+.nfa-tabs{border-radius:999px;border-color:color-mix(in srgb,var(--line) 70%,transparent);box-shadow:var(--sombra);width:fit-content;max-width:100%;flex-wrap:wrap}
+.nfa-tabs button{border-radius:999px;padding:8px 18px}
+.nfa-tabs button[aria-pressed="true"]{background:var(--red);color:#fff}
+.fat-graf .nfa-bar small{margin-bottom:9px}
+.k-var{font-weight:600}.k-var.up{color:var(--done)}.k-var.down{color:var(--stop)}
+@media (max-width:600px){.per-pop{position:relative;top:0;right:auto;align-self:end}.per-pop .per-menu{left:0;right:auto}.topo h2,.topo.topo-home h2{font-size:27px}.card-k>b{font-size:25px}.card-k>.k-ico{width:46px;height:46px}.card-k>.k-ico svg{width:21px;height:21px}.wrap::before{height:150px}.fat-graf .nfa-barras{gap:4px}}
+@media print{.wrap::before{display:none}.card-k,.nfa-painel{box-shadow:none}}
 </style>
 
 <div class="app">
@@ -956,7 +1012,7 @@ function route(){let t=ABAS.includes(location.hash.slice(1))?location.hash.slice
   S.modAberto=modDe(t)[0];S.subAberto=false;desenhaMenu(t);
   const m=modDe(t),nomeT=m[2].find(a=>a[0]===t)[1];
   if(t==='home'){const hr=new Date().getHours();$('olhoMod').textContent='Painel de controle';$('tituloMod').innerHTML=(hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite')+(S.nome||S.perfil?', <span class="nome-red">'+esc(S.nome||S.perfil)+'</span>':'');$('subMod').textContent='Acompanhe os principais indicadores e acesse rapidamente as áreas do sistema.';$('subMod').hidden=false;$('trilha').innerHTML='Sistema PKS<span class="sep">/</span><b>Home</b>'}
-  else{$('olhoMod').textContent=m[1];$('tituloMod').textContent=nomeT;$('subMod').hidden=true;$('trilha').innerHTML='Sistema PKS<span class="sep">/</span>'+m[1]+(m[1]!==nomeT?'<span class="sep">/</span><b>'+nomeT+'</b>':'')}
+  else{$('olhoMod').textContent=({faturamento:'Indicadores comerciais'})[t]||m[1];$('tituloMod').textContent=nomeT;$('subMod').hidden=true;$('trilha').innerHTML='Sistema PKS<span class="sep">/</span>'+m[1]+(m[1]!==nomeT?'<span class="sep">/</span><b>'+nomeT+'</b>':'')}
   document.querySelector('.topo').classList.toggle('topo-home',t==='home');
   const nb=$('countsBox');if(nb)nb.hidden=t!=='notas';document.querySelector('.topo').hidden=['nfe','pcpvaeso','estoque','tabpreco'].includes(t);const pp=$('perPanel');if(pp&&t!=='notas')pp.hidden=true;
   if(t==='config')renderConfig();
@@ -1547,5 +1603,5 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=a1d7530aae"></script>
+<script src="modulos.js?v=ee8c192234"></script>
 </body></html>

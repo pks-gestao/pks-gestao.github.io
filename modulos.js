@@ -100,12 +100,18 @@ function colunasFat(base,esc_){
 function grafFat(base){
   const e=ui('fat_esc','mes');const C=colunasFat(base,e);
   const max=Math.max(1,...C.map(c=>c.v));const tot=C.reduce((a,c)=>a+c.v,0);
-  const n0=v=>v?Math.round(v/1000).toLocaleString('pt-BR')+' mil':'';
-  const tit={mes:`Faturamento por mês · ${ano}`,semana:'Faturamento por semana · últimas 12',dia:`Faturamento por dia · ${MESES[+hojeISO.slice(5,7)-1]}/${ano}`}[e];
+  const n0=v=>!v?'':v>=1e6?(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi':Math.round(v/1000).toLocaleString('pt-BR')+' mil';
+  const tit={mes:`Faturamento por mês – ${ano}`,semana:'Faturamento por semana · últimas 12',dia:`Faturamento por dia · ${MESES[+hojeISO.slice(5,7)-1]}/${ano}`}[e];
   const pl=(n,a,b)=>n.toLocaleString('pt-BR')+' '+(n===1?a:b);
   return `${(setTimeout(linhaFat,30),'')}<div class="nfa-painel fat-graf"><div class="fat-graf-cab"><h3>${tit}</h3><span class="small muted">Total R$ ${brl(tot)}</span><div class="seg" role="group" aria-label="Agrupar o gráfico por">${[['mes','Mês'],['semana','Semana'],['dia','Dia']].map(([k,l])=>`<button type="button" data-uiset="fat_esc" data-v="${k}" aria-pressed="${e===k}">${l}</button>`).join('')}</div></div>
   <div class="nfa-barras${C.length>14?' densa':''}" role="img" aria-label="${esc(tit)}">${C.map(c=>c.futuro?`<div class="nfa-bar futuro"><small></small><span>${c.rot}</span></div>`:`<div class="nfa-bar" tabindex="0" role="button" data-fatbar="${c.de}|${c.ate}|${c.mes||''}" title="${esc(c.nome)}: R$ ${brl(c.v)} · ${pl(c.notas,'nota','notas')} · ${pl(c.cli,'cliente','clientes')}. Clique para ver as notas."><small>${n0(c.v)}</small><i style="height:${Math.max(2,c.v/max*100)}%"></i><span>${c.rot}</span></div>`).join('')}</div></div>`;
 }
+/* Cartão de indicador no padrão dez/2026: ícone em círculo, título, número e linha de apoio. Use em toda tela nova. */
+const KICO={fat:'<path d="M4 19h16"/><path d="M6 15l4-4 3 3 6-6"/><path d="M15 8h4v4"/>',dev:'<path d="M9 14l-5-5 5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
+  liq:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',ord:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4v3h6V4M9 11h6M9 15h4"/>',
+  alerta:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',pecas:'<path d="M3 8l9-5 9 5-9 5z"/><path d="M3 8v8l9 5 9-5V8"/>',pct:'<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+  ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',mc:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
+const cardK=(t,v,s,ico,cls='',bcls='')=>`<div class="card-k ${cls}">${ico?`<span class="k-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${KICO[ico]||''}</svg></span>`:''}<span>${t}</span><b class="${bcls}">${v}</b>${s?`<small class="muted">${s}</small>`:''}</div>`;
 function renderFaturamento(){
   const box=$('v-faturamento');const L=fatLinhas();
   if(!L){box.innerHTML=esperando('Carregando o faturamento…');carregar('faturamento').then(renderFaturamento).catch(()=>box.innerHTML=esperando('Não foi possível carregar o faturamento.'));return}
@@ -119,7 +125,7 @@ function renderFaturamento(){
   const rec=soma(base.filter(l=>tipoCfop(l.cfop).t==='Receita'),'total'),outras=soma(base.filter(l=>tipoCfop(l.cfop).t!=='Receita'),'total');
   const DV=devolucoesFat(cli);const dev=DV?DV.filter(d=>noPeriodo('fat',d.data)).reduce((a,d)=>a+d.valor,0):null;
   if(!DV)carregar('entradas').then(()=>{if(M.atual==='faturamento')rerender()}).catch(()=>{});
-  let h=`<div class="cards3 fat-kpis"><div class="card-k verde"><span>Faturamento</span><b>${brl0(rec)}</b><small class="muted">CFOPs de receita</small></div><div class="card-k"><span>Devoluções de clientes</span><b>${dev===null?'…':brl0(dev)}</b><small class="muted">Entradas com CFOP x201, x202, x410, x411</small></div><div class="card-k"><span>Faturamento líquido</span><b>${dev===null?'…':brl0(rec-dev)}</b><small class="muted">Faturamento menos devoluções</small></div></div>${grafFat(L.filter(l=>cli==='todos'||l.destNome===cli))}
+  let h=`<div class="cards3 fat-kpis">${cardK('Faturamento',brl0(rec),'CFOPs de receita','fat')}${cardK('Devoluções de clientes',dev===null?'…':brl0(dev),'Entradas com CFOP x201, x202, x410, x411','dev')}${cardK('Faturamento líquido',dev===null?'…':brl0(rec-dev),'Faturamento menos devoluções','liq')}</div>${grafFat(L.filter(l=>cli==='todos'||l.destNome===cli))}
   <div class="tools filtros">${periodoUI('fat')}${selUI('fat_cli',[['todos','Todos os clientes'],...PRINCIPAIS.map(([k,l])=>[clientes.find(c=>c.includes(k))||k,'★ '+l]),...clientes.map(c=>[c,c])],'Cliente')}${filtroClasseUI('fat')}${buscaUI('fat','Nota, produto, cliente')}<div class="fat-exp"><button type="button" class="bt" id="fatExcel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Excel</button><button type="button" class="bt" id="fatPdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>PDF</button></div></div>
   <div class="tools"><div class="seg" role="group" aria-label="Visão">${[['notas','Notas'],['itens','Itens das notas'],['cliente','Por cliente'],['produto','Por produto'],['mes','Por mês'],['cfop','Por CFOP']].map(([k,l])=>`<button data-fv="${k}" aria-pressed="${vis===k}">${l}</button>`).join('')}</div>
   <span class="small muted">${F.length.toLocaleString('pt-BR')} itens · R$ ${brl(soma(F,'total'))} · Qtd. ${num(soma(F,'q'),3)} · Fonte: Qive, notas emitidas, atualizado em ${dt(M.dados.faturamento.geradoEm.slice(0,10))}</span></div>`;
@@ -961,14 +967,15 @@ function produzidosNosDias(ops,hoje){
     const d=/^\d{4}-\d{2}-\d{2}$/.test(p.em)?p.em:diaSP(p.em);if(!(d in porDia))continue;
     const k=it.sku||it.descricao||String(it.produto_id),l=g.get(k)||{sku:it.sku||'',desc:it.descricao||'',dias:{},total:0};
     l.dias[d]=(l.dias[d]||0)+q;l.total+=q;porDia[d]+=q;total+=q;g.set(k,l)}
-  return {dias,porDia,total,linhas:[...g.values()].sort((a,b)=>b.total-a.total||a.sku.localeCompare(b.sku))};
+  return {dias,porDia,total,linhas:[...g.values()].sort((a,b)=>{for(let i=dias.length-1;i>=0;i--){const x=(b.dias[dias[i]]||0)-(a.dias[dias[i]]||0);if(x)return x}return b.total-a.total||a.sku.localeCompare(b.sku)})};
+  /* Ordem (pedido do Chai, 01/12/2026): primeiro o que foi produzido hoje (maior quantidade antes), depois ontem e assim por diante. */
 }
 const diaCurto=d=>['dom','seg','ter','qua','qui','sex','sáb'][new Date(d+'T12:00:00Z').getUTCDay()]+' '+ddmm(d);
 function quadroProduzidos(){
   const hoje=diaSP(Date.now()),r=produzidosNosDias(M.vxOps,hoje),ab=ui('vx_prodz','aberto')==='aberto',rot=d=>d===hoje?'hoje':diaCurto(d);
   return `<section class="nfa-painel vx-prodz" aria-label="Produzidos nos últimos 7 dias"><div class="vx-pz-t"><h3>Produzidos <small class="muted">últimos 7 dias</small></h3><b>${n0(r.total)} pç</b>${r.linhas.length?`<button type="button" class="bt vx-bt" data-uiset="vx_prodz" data-v="${ab?'fechado':'aberto'}" aria-expanded="${ab}">${ab?'Ocultar produtos':'Ver por produto'}</button>`:''}</div>
   <div class="vx-pz-d">${r.dias.map(d=>`<div class="${d===hoje?'hoje':''}"><span>${rot(d)}</span><b>${n0(r.porDia[d])}</b></div>`).join('')}</div>
-  ${!r.linhas.length?'<p class="small muted">Nenhuma produção apontada nos últimos 7 dias.</p>':ab?`<div class="scroll"><table class="compacto fit"><thead><tr><th>Produto</th>${r.dias.map(d=>`<th class="num">${diaCurto(d)}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>${r.linhas.map(l=>`<tr><td><span class="mono muted">${esc(l.sku)}</span> ${esc(l.desc)}</td>${r.dias.map(d=>`<td class="num">${l.dias[d]?n0(l.dias[d]):'<span class="muted">–</span>'}</td>`).join('')}<td class="num"><b>${n0(l.total)}</b></td></tr>`).join('')}<tr class="tot"><td><b>Total · ${r.linhas.length} produto${r.linhas.length===1?'':'s'}</b></td>${r.dias.map(d=>`<td class="num"><b>${n0(r.porDia[d])}</b></td>`).join('')}<td class="num"><b>${n0(r.total)}</b></td></tr></tbody></table></div>`:''}</section>`;
+  ${!r.linhas.length?'<p class="small muted">Nenhuma produção apontada nos últimos 7 dias.</p>':ab?`<div class="scroll"><table class="compacto fit"><thead><tr><th>SKU</th><th>Descrição do produto</th>${r.dias.map(d=>`<th class="num">${diaCurto(d)}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>${r.linhas.map(l=>`<tr><td class="mono">${esc(l.sku)}</td><td>${esc(l.desc)}</td>${r.dias.map(d=>`<td class="num">${l.dias[d]?n0(l.dias[d]):'<span class="muted">–</span>'}</td>`).join('')}<td class="num"><b>${n0(l.total)}</b></td></tr>`).join('')}<tr class="tot"><td colspan="2"><b>Total · ${r.linhas.length} produto${r.linhas.length===1?'':'s'}</b></td>${r.dias.map(d=>`<td class="num"><b>${n0(r.porDia[d])}</b></td>`).join('')}<td class="num"><b>${n0(r.total)}</b></td></tr></tbody></table></div>`:''}</section>`;
 }
 /* PCP › Protheus (pedido do Chai, 26/11/2026): os apontamentos feitos aqui, um por linha e por data, para outra pessoa lançar no
    Protheus. Marcar "Apontado" grava em protheus_apont/<id do apontamento> e a linha sai dos pendentes. Só no site: sem Vaeso e sem painel. */
@@ -1011,9 +1018,9 @@ function renderPcpVaeso(){
   const abertas=O.filter(o=>o.status==='aberta'&&!vxProduzida(o)),fin=O.filter(o=>o.status!=='aberta'||vxProduzida(o));
   const casaO=o=>casa(`${o.numero} ${o.obs} ${o.itens.map(r=>r.sku+' '+r.desc+' '+r.opPks).join(' ')}`,q);
   const lista=(aba==='abertas'?abertas:fin).filter(casaO),meta=M.vxMeta||{},itAb=abertas.flatMap(o=>o.itens).filter(r=>!vxManual(r));
-  const kpi=(t,v,s)=>`<div class="card-k"><span>${t}</span><b>${v}</b>${s?`<small class="muted">${s}</small>`:''}</div>`;
+  const kpi=(t,v,s,i)=>cardK(t,v,s,i);
   const quando=meta.ultimoPuxar||meta.em?new Date(meta.ultimoPuxar||meta.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'–';
-  let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p>${quadroProduzidos()}<div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'')}</div>
+  let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p>${quadroProduzidos()}<div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens','ord')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada','alerta')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'','pecas')}</div>
   <nav class="nfa-tabs vx-abas" aria-label="Situação das ordens">${[['abertas','Em aberto',abertas.length],['finalizadas','Finalizadas',fin.length]].map(([k,l,n])=>`<button data-uiset="vx_aba" data-v="${k}" aria-pressed="${aba===k}">${l} <span class="small">${n}</span></button>`).join('')}</nav>
   <div class="tools filtros">${buscaUI('vx','OC, OP da PKS, SKU ou descrição')}</div>`;
   if(!site)h+=`<p class="small muted">A confirmação do produzido é feita no site do PKS (pks-gestao.github.io). Aqui a lista é só para consulta.</p>`;
@@ -1202,7 +1209,7 @@ function renderMC(){
   const ocultas=MC_COLS.filter(c=>!vis.has(c.k)).length;
   M._mcExport=()=>({cols:MC_COLS.filter(c=>vis.has(c.k)),R});
   let h=`<div class="fech-topo">${seletorPeriodo()}</div>
-  <div class="cards3"><div class="card-k"><span>Faturamento</span><b>${brl0(fat)}</b></div><div class="card-k"><span>MC R$</span><b>${brl0(mc)}</b></div><div class="card-k verde"><span>MC %</span><b>${pct(liq?mc/liq:0)}</b></div></div>
+  <div class="cards3">${cardK('Faturamento',brl0(fat),'','fat')}${cardK('MC R$',brl0(mc),'','mc')}${cardK('MC %',pct(liq?mc/liq:0),'','pct')}</div>
   <div class="tools barra"><label class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><input type="search" id="mb_mc" data-mb="mc" placeholder="Buscar produto ou cliente…" value="${esc(q)}" aria-label="Buscar produto ou cliente"></label>
   <label class="per-sel cli-sel"><span>Cliente</span><select data-mf="mc_cli" aria-label="Cliente">${[['todos','Todos os clientes'],...PRINCIPAIS.map(([k,l])=>[clientes.find(c=>c.includes(k))||'',`★ ${l}`]).filter(x=>x[0]),...clientes.map(c=>[c,c])].map(([k,l])=>`<option value="${esc(k)}" ${cli===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
   <span class="cresce"></span><button type="button" class="bt" id="mcExport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Exportar Excel</button>
