@@ -750,6 +750,33 @@ tr.vx-painel td{background:var(--sunken)}
   #relPrint footer{margin-top:14px;font-size:9.5px;color:#666}#relPrint .vazio{color:#666}
   @page{size:A4 portrait;margin:12mm}
 }
+
+/* Faturamento › Tabela de preços (01/12/2026) */
+#v-tabpreco{grid-template-columns:minmax(0,1fr)}#v-tabpreco>*{min-width:0}
+.tp-card{background:var(--card,#fff);border:1px solid var(--line,#e3e0dc);border-radius:16px;padding:16px 18px}
+.tp-tit{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:17px}
+.tp-tit svg{width:20px;height:20px;fill:none;stroke:#d71f26;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tp-filtros{display:flex;flex-wrap:wrap;align-items:end;gap:14px 18px}
+.tp-filtros select{min-width:200px}
+.tp-pct{display:flex;align-items:stretch}.tp-pct input{width:110px;border-top-right-radius:0;border-bottom-right-radius:0}
+.tp-pct i{font-style:normal;display:grid;place-items:center;padding:0 12px;border:1px solid var(--line,#d6d2cd);border-left:0;border-radius:0 10px 10px 0;color:var(--muted,#6e6d6a)}
+.tp-sw{display:flex;align-items:center;gap:10px;cursor:pointer;padding-bottom:8px}
+.tp-sw input{position:absolute;opacity:0;width:1px;height:1px}
+.tp-sw-t{width:42px;height:24px;border-radius:999px;background:#c9c5c0;position:relative;transition:background .2s}
+.tp-sw-t::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.tp-sw input:checked+.tp-sw-t{background:#d71f26}.tp-sw input:checked+.tp-sw-t::after{transform:translateX(18px)}
+.tp-sw input:focus-visible+.tp-sw-t{outline:2px solid #d71f26;outline-offset:2px}
+.bt.tp-busca{background:#d71f26;border-color:#d71f26;color:#fff}.bt.tp-busca svg{stroke:#fff}
+.tp-res{padding:0;overflow:hidden}.tp-res-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px}.tp-res-cab .tp-tit{margin:0 0 2px}
+.tp-wrap{overflow-x:auto}
+table.tp-tab{width:100%;border-collapse:collapse}
+table.tp-tab th{background:#26282c;color:#fff;font-weight:600;padding:11px 14px;text-align:left;white-space:nowrap}
+table.tp-tab td{padding:9px 14px;border-top:1px solid var(--line,#e3e0dc)}
+table.tp-tab .num{text-align:right}
+.tp-preco{display:inline-block;min-width:110px;text-align:right;background:rgba(215,31,38,.09);border-radius:8px;padding:5px 12px;font-weight:700;white-space:nowrap}
+.tp-preco small{color:#d71f26;font-weight:700;margin-right:4px}
+@media (prefers-color-scheme:dark){.tp-preco{background:rgba(215,31,38,.18)}}
+@media (max-width:600px){.tp-filtros select{min-width:0;width:100%}.tp-filtros .campo{flex:1 1 100%}}
 </style>
 
 <div class="app">
@@ -782,6 +809,7 @@ tr.vx-painel td{background:var(--sunken)}
   <section id="v-nfe" class="section" hidden></section>
   <section id="v-faturamento" class="section" hidden></section>
   <section id="v-fpvenda" class="section" hidden></section>
+  <section id="v-tabpreco" class="section" hidden></section>
   <section id="v-estrutura" class="section" hidden></section>
   <section id="v-custonf" class="section" hidden></section>
   <section id="v-formacao" class="section" hidden></section>
@@ -903,7 +931,7 @@ const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Cl
   ['estruturas','Estruturas',[['estrutura','Estrutura do produto'],['formacao','Formação de preço'],['roteiro','Roteiro']]],
   ['estoque','Estoque',[['estoque','Estoque'],['estmov','Movimentações']]],
   ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso']]],
-  ['faturamento','Faturamento',[['faturamento','Faturamento'],['fpvenda','Formação de preço']]],
+  ['faturamento','Faturamento',[['faturamento','Faturamento'],['fpvenda','Formação de preço'],['tabpreco','Tabela de preços']]],
   ['contabilidade','Contabilidade',[['mc','MC'],['dre','DRE']]],
   ['config','Configurações',[['config','Usuários']]]];
 const ABAS=MODS.flatMap(m=>m[2].map(a=>a[0]).filter(a=>a!=='-'));
@@ -961,7 +989,7 @@ $('buscaSis').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
    Isso só esconde telas: quem tem o link do artifact consegue ler os dados publicados. */
 const SETORES=['Financeiro','PCP/Compras','Diretoria','Logística'];
 S.acesso={pronto:false,adm:false,reg:null};S.usuarios=[];S.cfgHits=[];
-function podeVer(t){const A=S.acesso;if(!A.pronto)return false;if(A.adm)return true;if(t==='config')return false;/* Movimentações segue a permissão de Estoque */return !!(A.reg&&(A.reg.abas||[]).includes(t==='estmov'?'estoque':t))}
+function podeVer(t){const A=S.acesso;if(!A.pronto)return false;if(A.adm)return true;if(t==='config')return false;/* Movimentações segue a permissão de Estoque; Tabela de preços, a da Formação de preço */return !!(A.reg&&(A.reg.abas||[]).includes(t==='estmov'?'estoque':t==='tabpreco'?'fpvenda':t))}
 function mostraBloqueio(){for(const k of ABAS)$('v-'+k).hidden=true;const b=$('v-bloqueio');b.hidden=false;
   b.innerHTML=S.acesso.pronto?'<div class="empty"><b>Seu acesso ainda não foi liberado.</b><br>Peça ao administrador do Sistema PKS para liberar as telas do seu setor.</div>':'<div class="empty">Verificando o seu acesso…</div>';
   $('olhoMod').textContent='Sistema PKS';$('tituloMod').textContent='Acesso';$('subMod').hidden=true;$('trilha').innerHTML='Sistema PKS';desenhaMenu('home')}
@@ -983,7 +1011,7 @@ function perfilUI(){if(!S.perfil)return;const n=S.nome||S.perfil;$('perfilNome')
    O acesso de cada pessoa continua gravado em usuarios/<id>.abas (é o que o banco e a função da Vaeso conferem): ao mudar o setor
    da pessoa ou as telas do setor, as abas das pessoas daquele setor são regravadas. Setores em config/setores, nomes em pessoas/<id>.
    No site, "Enviar convite" chama a função pks-convite: a pessoa recebe um link, abre o site e cria a senha. */
-const GRUPOS_ABAS=()=>MODS.filter(m=>m[0]!=='config').map(([k,l,a])=>[l,a.filter(x=>x[0]!=='-'&&x[0]!=='estmov')]);
+const GRUPOS_ABAS=()=>MODS.filter(m=>m[0]!=='config').map(([k,l,a])=>[l,a.filter(x=>x[0]!=='-'&&x[0]!=='estmov'&&x[0]!=='tabpreco')]);
 function setoresAtuais(){
   if(S.setores)return S.setores;
   const nomes=[...new Set([...SETORES,...S.usuarios.map(x=>x.setor).filter(Boolean)])];
@@ -1052,7 +1080,7 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.closest('[data-setornovo]')){const n=($('cfgSetorNovo')?.value||'').trim();if(!n){$('cfgSetorNovo')?.focus();return}
     if(setoresAtuais().some(x=>x.nome.toLowerCase()===n.toLowerCase())){toast('Esse setor já existe.');return}await salvaSetores([...setoresAtuais(),{nome:n,abas:[]}],`Setor ${n} criado.`);renderConfig();return}
   const sr=t.closest('[data-setorrem]');if(sr){const n=sr.dataset.setorrem;if(!confirm(`Remover o setor ${n}?`))return;await salvaSetores(setoresAtuais().filter(x=>x.nome!==n),'Setor removido.');renderConfig();return}
-  const stu=t.closest('[data-setortudo]');if(stu){await aplicaSetor(stu.dataset.setortudo,ABAS.filter(a=>a!=='config'&&a!=='estmov'));return}});
+  const stu=t.closest('[data-setortudo]');if(stu){await aplicaSetor(stu.dataset.setortudo,ABAS.filter(a=>a!=='config'&&a!=='estmov'&&a!=='tabpreco'));return}});
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.dataset.usetor){const st=t.value,x=S.usuarios.find(u=>u.id===t.dataset.usetor);await salvaUsuario(t.dataset.usetor,x?.admin?{setor:st}:{setor:st,abas:st?abasDoSetor(st):[]});return}
   if(t.dataset.unome){await salvaNome(t.dataset.unome,t.value);return}

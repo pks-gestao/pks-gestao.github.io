@@ -229,6 +229,57 @@ function exportaFatPdf(){
   addEventListener('afterprint',fim);setTimeout(()=>window.print(),50);
 }
 
+/* ---------- Faturamento › Tabela de preços (pedido do Chai, 01/12/2026, modelo do anexo sem versões, rascunho e faixas) ----------
+   Uma coluna só: o preço de venda da Formação de preço (preço digitado lá ou o preço médio faturado no período escolhido lá).
+   Grupo = cliente principal do produto (o mesmo da Formação de preço). Percentual e "Terminar em 99" mudam só o que a tabela mostra
+   e exporta; nada é gravado. Os filtros valem ao clicar em Buscar (ou Enter no percentual). */
+const TP_GRUPOS=[['todos','Tabela inteira'],...PRINCIPAIS,['outros','Outros clientes']];
+const tpNomeGrupo=g=>(TP_GRUPOS.find(x=>x[0]===g)||[0,'Outros clientes'])[1];
+/* Termina em ,99: sobe até o próximo ,99 e nunca baixa o preço (4,41 → 4,99; 4,99 fica). Abaixo de R$ 1 (peças de centavos) fica como está. */
+const tp99=v=>v<1?v:Math.ceil(Math.round(v*1000)/1000+0.01)-0.01;
+function tpFiltro(){return ui('tp_f',()=>({grupo:'todos',pct:'',t99:false}))}
+function tpLinhas(){
+  const f=tpFiltro(),txt=String(f.pct||'').replace('%','').replace(/\s/g,''),pct=txt?+txt.replace(/\./g,'').replace(',','.'):0,fat=isFinite(pct)?1+pct/100:1,form=M.form||{};
+  return fpvLinhas().filter(o=>f.grupo==='todos'||o.grupo===f.grupo).sort(fpvOrdem).map((o,i)=>{
+    const sim=+(form[o.cod]||{}).precoSim||0,base=sim||o.fat/o.q;let preco=base*fat;if(f.t99)preco=tp99(preco);
+    return {n:i+1,cod:String(o.cod),desc:o.desc,grupo:tpNomeGrupo(o.grupo),un:o.un||'',base,preco,sim:!!sim}});
+}
+function renderTabPreco(){
+  const box=$('v-tabpreco');
+  if(!fatLinhas()){box.innerHTML=esperando('Carregando a formação de preço…');carregar('faturamento').then(()=>{if(M.atual==='tabpreco')renderTabPreco()}).catch(()=>box.innerHTML=esperando('Não foi possível carregar os dados.'));return}
+  const f=tpFiltro(),R=tpLinhas(),per=perTexto(ui('per_fpv',()=>({de:ano+'-01-01',ate:hojeISO,modo:'ano'})));
+  M._tpExport=()=>({R,f,per});
+  const p3=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3});
+  let h=`<div class="tp-card"><h3 class="tp-tit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>Refine sua busca</h3>
+  <div class="tp-filtros"><label class="campo"><span>Grupo</span><select id="tpGrupo">${TP_GRUPOS.map(([k,l])=>`<option value="${k}"${f.grupo===k?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
+  <label class="campo"><span>Percentual</span><span class="tp-pct"><input type="text" inputmode="decimal" id="tpPct" placeholder="5 ou -3" value="${esc(f.pct)}" aria-label="Percentual sobre o preço"><i aria-hidden="true">%</i></span></label>
+  <label class="tp-sw"><input type="checkbox" id="tpT99"${f.t99?' checked':''}><span class="tp-sw-t" aria-hidden="true"></span>Terminar em 99</label>
+  <span class="cresce"></span><button type="button" class="bt" id="tpLimpa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Limpar filtros</button><button type="button" class="bt tp-busca" id="tpBusca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Buscar</button></div></div>
+  <div class="tp-card tp-res"><div class="tp-res-cab"><div><h3 class="tp-tit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M10 20V4M15 20v-8M20 20v-5"/></svg>Resultado da pesquisa</h3><span class="small muted">${R.length.toLocaleString('pt-BR')} ite${R.length===1?'m encontrado':'ns encontrados'} · preços da Formação de preço, ${esc(per.toLowerCase())}${f.pct?` · ${esc(String(f.pct).replace('%',''))}% aplicado`:''}${f.t99?' · terminando em 99':''}</span></div>
+  <span class="cresce"></span><button type="button" class="bt" id="tpExcel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Exportar Excel</button><button type="button" class="bt" id="tpPdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Exportar PDF</button></div>`;
+  h+=R.length?`<div class="tp-wrap"><table class="tp-tab"><thead><tr><th class="num">#</th><th>Código</th><th>Produto</th><th>Grupo</th><th>UM</th><th class="num">Preço de venda</th></tr></thead><tbody>
+  ${R.map(r=>`<tr><td class="num">${r.n}</td><td class="mono">${esc(r.cod)}</td><td>${esc(r.desc)}</td><td>${esc(r.grupo)}</td><td>${esc(r.un)}</td><td class="num"><span class="tp-preco" title="${r.sim?'Preço digitado na Formação de preço':'Preço médio faturado'}: R$ ${p3(r.base)}"><small>R$</small> ${p3(r.preco)}</span></td></tr>`).join('')}</tbody></table></div>`:esperando('Nenhum produto nesse grupo.');
+  box.innerHTML=h+'</div>';
+}
+function tpBuscar(){M.ui.tp_f={grupo:$('tpGrupo')?.value||'todos',pct:($('tpPct')?.value||'').trim(),t99:!!$('tpT99')?.checked};rerender()}
+const tpArq=x=>('tabela-de-precos'+(x.f.grupo==='todos'?'':'-'+tpNomeGrupo(x.f.grupo))).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
+function exportaTpExcel(){const x=M._tpExport&&M._tpExport();if(!x)return;
+  const q=v=>typeof v==='number'?String(Math.round(v*1000)/1000).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"',lin=a=>a.map(q).join(';');
+  const L=[lin(['Tabela de preços PKS']),lin(['Grupo',tpNomeGrupo(x.f.grupo)]),lin(['Preços da Formação de preço',x.per]),...(x.f.pct?[lin(['Percentual aplicado',x.f.pct+'%'])]:[]),...(x.f.t99?[lin(['Terminar em 99','Sim'])]:[]),'',
+    lin(['#','Código','Produto','Grupo','UM','Preço de venda (R$)']),...x.R.map(r=>lin([r.n,r.cod,r.desc,r.grupo,r.un,r.preco]))];
+  baixaCsv(tpArq(x)+'.csv',String.fromCharCode(65279)+L.join(String.fromCharCode(13,10)))}
+function exportaTpPdf(){const x=M._tpExport&&M._tpExport();if(!x)return;
+  const p3=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3});
+  const h=`<header><h1>Tabela de preços PKS</h1><p>${esc(tpNomeGrupo(x.f.grupo))} · ${x.R.length} ite${x.R.length===1?'m':'ns'} · emitida em ${dt(hojeISO)}</p></header>
+  <table><thead><tr><th class="num">#</th><th>Código</th><th>Produto</th><th>Grupo</th><th>UM</th><th class="num">Preço de venda</th></tr></thead><tbody>
+  ${x.R.map(r=>`<tr><td class="num">${r.n}</td><td>${esc(r.cod)}</td><td>${esc(r.desc)}</td><td>${esc(r.grupo)}</td><td>${esc(r.un)}</td><td class="num"><b>R$ ${p3(r.preco)}</b></td></tr>`).join('')}</tbody></table>
+  <footer>PKS · preços sujeitos a alteração sem aviso prévio.</footer>`;
+  document.getElementById('relPrint')?.remove();
+  const d=document.createElement('div');d.id='relPrint';d.innerHTML=h;document.body.appendChild(d);document.body.classList.add('imprime-rel');
+  const tit=document.title;document.title=tpArq(x);
+  const fim=()=>{document.body.classList.remove('imprime-rel');d.remove();document.title=tit;removeEventListener('afterprint',fim)};
+  addEventListener('afterprint',fim);setTimeout(()=>window.print(),50)}
+
 /* ---------- Faturamento › Formação de preço: margem de contribuição por produto (modelo da Formação de Preço do Gestão Vaeso, pedido do Chai, 23/11/2026) ----------
    Preço = preço médio faturado no período (CFOPs de receita) ou o preço digitado para simular (formacao/<cod>.precoSim).
    Custo = ficha da Estruturas › Formação de preço: matéria-prima (kg), injeção (roteiro), embalagem e outros insumos.
@@ -1250,7 +1301,7 @@ M.novidades=tab=>{
 M.carregarPessoas=db=>db.collection('pessoas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id.toLowerCase()]=d.data());M.pessoas=o},()=>{});
 
 /* ---------- eventos ---------- */
-const RENDER={home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
+const RENDER={tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
 M.atual=null;
 M.vxPainelAtivo=()=>document.activeElement?.id==='vxQtd';
 /* Só um item aberto por vez. */
@@ -1279,6 +1330,10 @@ document.addEventListener('click',e=>{
   if(t.closest('#fpvExcel')){exportaFpv();return}
   if(t.closest('#fatExcel')){exportaFatExcel();return}
   if(t.closest('#fatPdf')){exportaFatPdf();return}
+  if(t.closest('#tpBusca')){tpBuscar();return}
+  if(t.closest('#tpLimpa')){M.ui.tp_f={grupo:'todos',pct:'',t99:false};rerender();return}
+  if(t.closest('#tpExcel')){exportaTpExcel();return}
+  if(t.closest('#tpPdf')){exportaTpPdf();return}
   if(t.closest('#fpvPdf')){window.print();return}
   const fx=t.closest('[data-fpvexp]');if(fx){const s=ui('fpv_exp',()=>new Set());const k=fx.dataset.fpvexp;s.has(k)?s.delete(k):s.add(k);rerender();document.querySelector(`[data-fpvexp="${k}"]`)?.focus();return}
   const fq=t.closest('[data-fpvq]');if(fq){const [k,cod]=fq.dataset.fpvq.split('|');const a=M.ui.fpv_q;const abre=!(a&&a.k===k&&a.cod===cod);M.ui.fpv_q=abre?{k,cod}:null;M._fpvVolta=fq.dataset.fpvq;rerender();if(abre)document.querySelector('.fpv-gav .fpv-x')?.focus();return}
@@ -1366,3 +1421,5 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.mb){M.ui['b
 })();
 /* Abre o módulo da URL ao carregar. */
 setTimeout(()=>{const t=location.hash.slice(1)||'home';if(window.MOD&&t)window.MOD.mostrar(t)},0);
+
+addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='tpPct'){e.preventDefault();tpBuscar()}});
