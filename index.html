@@ -753,7 +753,7 @@ tr.vx-painel td{background:var(--sunken)}
 
 /* Faturamento › Tabela de preços (01/12/2026) */
 #v-tabpreco{grid-template-columns:minmax(0,1fr)}#v-tabpreco>*{min-width:0}
-.tp-card{background:var(--card,#fff);border:1px solid var(--line,#e3e0dc);border-radius:16px;padding:16px 18px}
+.tp-card{background:var(--panel,#fff);border:1px solid var(--line,#e3e0dc);border-radius:16px;padding:16px 18px}
 .tp-tit{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:17px}
 .tp-tit svg{width:20px;height:20px;fill:none;stroke:#d71f26;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .tp-filtros{display:flex;flex-wrap:wrap;align-items:end;gap:14px 18px}
@@ -774,8 +774,8 @@ table.tp-tab th{background:#26282c;color:#fff;font-weight:600;padding:11px 14px;
 table.tp-tab td{padding:9px 14px;border-top:1px solid var(--line,#e3e0dc)}
 table.tp-tab .num{text-align:right}
 .tp-preco{display:inline-block;min-width:110px;text-align:right;background:rgba(215,31,38,.09);border-radius:8px;padding:5px 12px;font-weight:700;white-space:nowrap}
-.tp-preco small{color:#d71f26;font-weight:700;margin-right:4px}
-@media (prefers-color-scheme:dark){.tp-preco{background:rgba(215,31,38,.18)}}
+.tp-preco small{color:inherit;font-weight:700;margin-right:4px}
+.tp-preco{background:rgba(20,22,26,.06);color:var(--ink)}[data-theme="dark"] .tp-preco{background:rgba(255,255,255,.08)}
 @media (max-width:600px){.tp-filtros select{min-width:0;width:100%}.tp-filtros .campo{flex:1 1 100%}}
 </style>
 
@@ -956,7 +956,7 @@ function route(){let t=ABAS.includes(location.hash.slice(1))?location.hash.slice
   if(t==='home'){const hr=new Date().getHours();$('olhoMod').textContent='Painel de controle';$('tituloMod').innerHTML=(hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite')+(S.nome||S.perfil?', <span class="nome-red">'+esc(S.nome||S.perfil)+'</span>':'');$('subMod').textContent='Acompanhe os principais indicadores e acesse rapidamente as áreas do sistema.';$('subMod').hidden=false;$('trilha').innerHTML='Sistema PKS<span class="sep">/</span><b>Home</b>'}
   else{$('olhoMod').textContent=m[1];$('tituloMod').textContent=nomeT;$('subMod').hidden=true;$('trilha').innerHTML='Sistema PKS<span class="sep">/</span>'+m[1]+(m[1]!==nomeT?'<span class="sep">/</span><b>'+nomeT+'</b>':'')}
   document.querySelector('.topo').classList.toggle('topo-home',t==='home');
-  const nb=$('countsBox');if(nb)nb.hidden=t!=='notas';document.querySelector('.topo').hidden=['nfe','pcpvaeso','estoque'].includes(t);const pp=$('perPanel');if(pp&&t!=='notas')pp.hidden=true;
+  const nb=$('countsBox');if(nb)nb.hidden=t!=='notas';document.querySelector('.topo').hidden=['nfe','pcpvaeso','estoque','tabpreco'].includes(t);const pp=$('perPanel');if(pp&&t!=='notas')pp.hidden=true;
   if(t==='config')renderConfig();
   if(window.MOD)window.MOD.mostrar(t);
   if(S.polChamado){S.polIdx=0;S.polMais=false;renderPolenta()}}
