@@ -231,46 +231,43 @@ function exportaFatPdf(){
 
 /* ---------- Faturamento › Tabela de preços (pedido do Chai, 01/12/2026, modelo do anexo sem versões, rascunho e faixas) ----------
    Uma coluna só: o preço de venda da Formação de preço (preço digitado lá ou o preço médio faturado no período escolhido lá).
-   Grupo = cliente principal do produto (o mesmo da Formação de preço). Percentual e "Terminar em 99" mudam só o que a tabela mostra
-   e exporta; nada é gravado. Os filtros valem ao clicar em Buscar (ou Enter no percentual). */
+   Grupo = cliente principal do produto (o mesmo da Formação de preço). Único filtro: o Grupo, que filtra ao escolher.
+   As colunas ordenam pelo cabeçalho (padrão: código, na ordem da Formação de preço). */
 const TP_GRUPOS=[['todos','Tabela inteira'],...PRINCIPAIS,['outros','Outros clientes']];
 const tpNomeGrupo=g=>(TP_GRUPOS.find(x=>x[0]===g)||[0,'Outros clientes'])[1];
-/* Termina em ,99: sobe até o próximo ,99 e nunca baixa o preço (4,41 → 4,99; 4,99 fica). Abaixo de R$ 1 (peças de centavos) fica como está. */
-const tp99=v=>v<1?v:Math.ceil(Math.round(v*1000)/1000+0.01)-0.01;
-function tpFiltro(){return ui('tp_f',()=>({grupo:'todos',pct:'',t99:false}))}
+const TP_COLS=[['cod','Código'],['desc','Produto'],['grupo','Grupo'],['un','UM'],['preco','Preço de venda',1]];
 function tpLinhas(){
-  const f=tpFiltro(),txt=String(f.pct||'').replace('%','').replace(/\s/g,''),pct=txt?+txt.replace(/\./g,'').replace(',','.'):0,fat=isFinite(pct)?1+pct/100:1,form=M.form||{};
-  return fpvLinhas().filter(o=>f.grupo==='todos'||o.grupo===f.grupo).sort(fpvOrdem).map((o,i)=>{
-    const sim=+(form[o.cod]||{}).precoSim||0,base=sim||o.fat/o.q;let preco=base*fat;if(f.t99)preco=tp99(preco);
-    return {n:i+1,cod:String(o.cod),desc:o.desc,grupo:tpNomeGrupo(o.grupo),un:o.un||'',base,preco,sim:!!sim}});
+  const gr=ui('tp_grupo','todos'),form=M.form||{},st=ui('tb_tp',()=>({k:null,desc:false,pag:0}));
+  let R=fpvLinhas().filter(o=>gr==='todos'||o.grupo===gr).sort(fpvOrdem).map(o=>{
+    const sim=+(form[o.cod]||{}).precoSim||0;return {cod:String(o.cod),desc:o.desc,grupo:tpNomeGrupo(o.grupo),un:o.un||'',preco:sim||o.fat/o.q,sim:!!sim}});
+  if(st.k&&st.k!=='cod'){const sg=st.desc?-1:1;R=R.map((r,i)=>[r,i]).sort(([a,i],[b,j])=>(st.k==='preco'?sg*(a.preco-b.preco):sg*COLL.compare(String(a[st.k]),String(b[st.k])))||i-j).map(p=>p[0])}
+  else if(st.k==='cod'&&st.desc)R.reverse();
+  return R.map((r,i)=>({...r,n:i+1}));
 }
 function renderTabPreco(){
   const box=$('v-tabpreco');
   if(!fatLinhas()){box.innerHTML=esperando('Carregando a formação de preço…');carregar('faturamento').then(()=>{if(M.atual==='tabpreco')renderTabPreco()}).catch(()=>box.innerHTML=esperando('Não foi possível carregar os dados.'));return}
-  const f=tpFiltro(),R=tpLinhas(),per=perTexto(ui('per_fpv',()=>({de:ano+'-01-01',ate:hojeISO,modo:'ano'})));
-  M._tpExport=()=>({R,f,per});
+  const gr=ui('tp_grupo','todos'),R=tpLinhas(),per=perTexto(ui('per_fpv',()=>({de:ano+'-01-01',ate:hojeISO,modo:'ano'}))),st=ui('tb_tp',()=>({k:null,desc:false,pag:0}));
+  M._tpExport=()=>({R,gr,per});
   const p3=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3});
+  const cab=([k,l,num])=>{const on=st.k===k;return `<th class="${num?'num':''}"${on?` aria-sort="${st.desc?'descending':'ascending'}"`:''}><button type="button" class="sort" data-mt="tp" data-mk="${k}" title="Ordenar por ${esc(l)}">${esc(l)}<i aria-hidden="true">${on?(st.desc?'▼':'▲'):'↕'}</i></button></th>`};
   let h=`<div class="tp-card"><h3 class="tp-tit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>Refine sua busca</h3>
-  <div class="tp-filtros"><label class="campo"><span>Grupo</span><select id="tpGrupo">${TP_GRUPOS.map(([k,l])=>`<option value="${k}"${f.grupo===k?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
-  <label class="campo"><span>Percentual</span><span class="tp-pct"><input type="text" inputmode="decimal" id="tpPct" placeholder="5 ou -3" value="${esc(f.pct)}" aria-label="Percentual sobre o preço"><i aria-hidden="true">%</i></span></label>
-  <label class="tp-sw"><input type="checkbox" id="tpT99"${f.t99?' checked':''}><span class="tp-sw-t" aria-hidden="true"></span>Terminar em 99</label>
-  <span class="cresce"></span><button type="button" class="bt" id="tpLimpa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Limpar filtros</button><button type="button" class="bt tp-busca" id="tpBusca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Buscar</button></div></div>
-  <div class="tp-card tp-res"><div class="tp-res-cab"><div><h3 class="tp-tit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M10 20V4M15 20v-8M20 20v-5"/></svg>Resultado da pesquisa</h3><span class="small muted">${R.length.toLocaleString('pt-BR')} ite${R.length===1?'m encontrado':'ns encontrados'} · preços da Formação de preço, ${esc(per.toLowerCase())}${f.pct?` · ${esc(String(f.pct).replace('%',''))}% aplicado`:''}${f.t99?' · terminando em 99':''}</span></div>
+  <div class="tp-filtros">${selUI('tp_grupo',TP_GRUPOS,'Grupo')}</div></div>
+  <div class="tp-card tp-res"><div class="tp-res-cab"><div><h3 class="tp-tit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M10 20V4M15 20v-8M20 20v-5"/></svg>Resultado da pesquisa</h3><span class="small muted">${R.length.toLocaleString('pt-BR')} ite${R.length===1?'m encontrado':'ns encontrados'} · preços da Formação de preço, ${esc(per.toLowerCase())}</span></div>
   <span class="cresce"></span><button type="button" class="bt" id="tpExcel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Exportar Excel</button><button type="button" class="bt" id="tpPdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Exportar PDF</button></div>`;
-  h+=R.length?`<div class="tp-wrap"><table class="tp-tab"><thead><tr><th class="num">#</th><th>Código</th><th>Produto</th><th>Grupo</th><th>UM</th><th class="num">Preço de venda</th></tr></thead><tbody>
-  ${R.map(r=>`<tr><td class="num">${r.n}</td><td class="mono">${esc(r.cod)}</td><td>${esc(r.desc)}</td><td>${esc(r.grupo)}</td><td>${esc(r.un)}</td><td class="num"><span class="tp-preco" title="${r.sim?'Preço digitado na Formação de preço':'Preço médio faturado'}: R$ ${p3(r.base)}"><small>R$</small> ${p3(r.preco)}</span></td></tr>`).join('')}</tbody></table></div>`:esperando('Nenhum produto nesse grupo.');
+  h+=R.length?`<div class="tp-wrap"><table class="tp-tab"><thead><tr><th class="num">#</th>${TP_COLS.map(cab).join('')}</tr></thead><tbody>
+  ${R.map(r=>`<tr><td class="num">${r.n}</td><td class="mono">${esc(r.cod)}</td><td>${esc(r.desc)}</td><td>${esc(r.grupo)}</td><td>${esc(r.un)}</td><td class="num"><span class="tp-preco" title="${r.sim?'Preço digitado na Formação de preço':'Preço médio faturado'}"><small>R$</small> ${p3(r.preco)}</span></td></tr>`).join('')}</tbody></table></div>`:esperando('Nenhum produto nesse grupo.');
   box.innerHTML=h+'</div>';
 }
-function tpBuscar(){M.ui.tp_f={grupo:$('tpGrupo')?.value||'todos',pct:($('tpPct')?.value||'').trim(),t99:!!$('tpT99')?.checked};rerender()}
-const tpArq=x=>('tabela-de-precos'+(x.f.grupo==='todos'?'':'-'+tpNomeGrupo(x.f.grupo))).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
+const tpArq=x=>('tabela-de-precos'+(x.gr==='todos'?'':'-'+tpNomeGrupo(x.gr))).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-');
 function exportaTpExcel(){const x=M._tpExport&&M._tpExport();if(!x)return;
   const q=v=>typeof v==='number'?String(Math.round(v*1000)/1000).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"',lin=a=>a.map(q).join(';');
-  const L=[lin(['Tabela de preços PKS']),lin(['Grupo',tpNomeGrupo(x.f.grupo)]),lin(['Preços da Formação de preço',x.per]),...(x.f.pct?[lin(['Percentual aplicado',x.f.pct+'%'])]:[]),...(x.f.t99?[lin(['Terminar em 99','Sim'])]:[]),'',
+  const L=[lin(['Tabela de preços PKS']),lin(['Grupo',tpNomeGrupo(x.gr)]),lin(['Preços da Formação de preço',x.per]),'',
     lin(['#','Código','Produto','Grupo','UM','Preço de venda (R$)']),...x.R.map(r=>lin([r.n,r.cod,r.desc,r.grupo,r.un,r.preco]))];
   baixaCsv(tpArq(x)+'.csv',String.fromCharCode(65279)+L.join(String.fromCharCode(13,10)))}
 function exportaTpPdf(){const x=M._tpExport&&M._tpExport();if(!x)return;
   const p3=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3});
-  const h=`<header><h1>Tabela de preços PKS</h1><p>${esc(tpNomeGrupo(x.f.grupo))} · ${x.R.length} ite${x.R.length===1?'m':'ns'} · emitida em ${dt(hojeISO)}</p></header>
+  const h=`<header><h1>Tabela de preços PKS</h1><p>${esc(tpNomeGrupo(x.gr))} · ${x.R.length} ite${x.R.length===1?'m':'ns'} · emitida em ${dt(hojeISO)}</p></header>
   <table><thead><tr><th class="num">#</th><th>Código</th><th>Produto</th><th>Grupo</th><th>UM</th><th class="num">Preço de venda</th></tr></thead><tbody>
   ${x.R.map(r=>`<tr><td class="num">${r.n}</td><td>${esc(r.cod)}</td><td>${esc(r.desc)}</td><td>${esc(r.grupo)}</td><td>${esc(r.un)}</td><td class="num"><b>R$ ${p3(r.preco)}</b></td></tr>`).join('')}</tbody></table>
   <footer>PKS · preços sujeitos a alteração sem aviso prévio.</footer>`;
@@ -493,6 +490,8 @@ function renderClientes(){
   box.innerHTML=`<div class="tools filtros">${periodoUI('cli')}${buscaUI('cli','Nome ou CNPJ')}</div>`+
   tabela('cli',[{k:'principal',l:'',v:r=>r.principal,f:r=>r.principal?'<span title="Cliente principal">★</span>':''},{k:'nome',l:'Cliente',cls:()=>'trunca',f:r=>`<span title="${esc(r.nome)}">${esc(r.nome)}</span>`},{k:'cnpj',l:'CNPJ',cls:()=>'mono'},{k:'receita',l:'Receita',num:1,f:r=>brl(r.receita)},{k:'retorno',l:'Retorno',num:1,f:r=>r.retorno?brl(r.retorno):'<span class="muted">–</span>'},{k:'outras',l:'Outras saídas',num:1,f:r=>r.outras?brl(r.outras):'<span class="muted">–</span>'},{k:'nNotas',l:'Notas',num:1},{k:'nProd',l:'Produtos',num:1},{k:'primeiro',l:'Primeiro',f:r=>dt(r.primeiro)},{k:'ultimo',l:'Último',f:r=>dt(r.ultimo)}],R,{ordem:'receita',desc:true,cls:'compacto fit'});
 }
+/* De linha ou fora de linha (pedido do Chai, 01/12/2026): prodlinha/<código> {linha:'linha'|'fora', em, por}. Sem marca = de linha. */
+const linhaProd=c=>((M.prodLinha||{})[String(c)]||{}).linha==='fora'?'fora':'linha';
 function renderProdutos(){
   const box=$('v-produtos');const L=fatLinhas();
   if(!L||!M.dados.estruturas){box.innerHTML=esperando('Carregando os produtos…');Promise.all([carregar('faturamento'),carregar('estruturas')]).then(renderProdutos).catch(()=>box.innerHTML=esperando('Não foi possível carregar os produtos.'));return}
@@ -500,14 +499,14 @@ function renderProdutos(){
   if(aba==='entradas'){renderProdEntradas(box,abas);return}
   const E=M.dados.estruturas;
   const cfops=[...new Set(L.map(l=>l.cfop))].sort();const clientes=[...new Set(L.map(l=>l.destNome))].sort(COLL.compare);
-  const cf=ui('prod_cfop','todos'),cli=ui('prod_cli','todos'),q=ui('b_prod','');
+  const cf=ui('prod_cfop','todos'),cli=ui('prod_cli','todos'),q=ui('b_prod',''),lf=ui('prod_linha','linha');
   const g=new Map();
   for(const l of L){if(!noPeriodo('prod',l.data)||(cf!=='todos'&&l.cfop!==cf)||(cli!=='todos'&&l.destNome!==cli)||!passaChk('prod',classeLinha(l.cfop)))continue;
     const o=g.get(l.cod)||{cod:l.cod,desc:l.desc,un:l.un,ncm:l.ncm,cfops:new Set(),clientes:new Set(),q:0,total:0,notas:new Set(),ultimo:''};
     o.cfops.add(l.cfop);o.clientes.add(l.destNome);o.q+=l.q;o.total+=l.total;o.notas.add(l.nota);if(l.data>o.ultimo)o.ultimo=l.data;g.set(l.cod,o)}
-  const R=[...g.values()].map(o=>({...o,cfopTxt:[...o.cfops].sort().join(', '),cliTxt:[...o.clientes].sort(COLL.compare).join(', '),preco:o.q?o.total/o.q:0,nNotas:o.notas.size,estrutura:E.arvore[o.cod]?'Sim':'Não'})).filter(r=>casa(`${r.cod} ${r.desc} ${r.ncm} ${r.cliTxt}`,q));
-  box.innerHTML=abas+`<div class="tools filtros">${periodoUI('prod')}${selUI('prod_cfop',[['todos','Todos os CFOPs'],...cfops.map(c=>[c,c+' · '+(descCfop(c)||tipoCfop(c).t)])],'CFOP')}${selUI('prod_cli',[['todos','Todos os clientes'],...clientes.map(c=>[c,c])],'Cliente')}${buscaUI('prod','Código, descrição, NCM ou cliente')}${chkClasseUI('prod')}</div>`+
-  tabela('prod',[{k:'cod',l:'Código',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:r=>`<span title="${esc(r.desc)}">${esc(r.desc)}</span>`},{k:'un',l:'UM'},{k:'cliTxt',l:'Cliente',cls:()=>'estreita',f:r=>`<span title="${esc(r.cliTxt)}">${esc(r.cliTxt)}</span>`},{k:'q',l:'Qtde',num:1,f:r=>num(r.q,0)},{k:'preco',l:'Preço',num:1,f:r=>num(r.preco,2)},{k:'total',l:'Valor',num:1,f:r=>brl(r.total)},{k:'ultimo',l:'Último',f:r=>dt(r.ultimo)}],R,{ordem:'total',desc:true,cls:'compacto fit'});
+  const R=[...g.values()].map(o=>({...o,cfopTxt:[...o.cfops].sort().join(', '),cliTxt:[...o.clientes].sort(COLL.compare).join(', '),preco:o.q?o.total/o.q:0,nNotas:o.notas.size,estrutura:E.arvore[o.cod]?'Sim':'Não'})).map(r=>({...r,linha:linhaProd(r.cod)})).filter(r=>(lf==='todos'||r.linha===lf)&&casa(`${r.cod} ${r.desc} ${r.ncm} ${r.cliTxt}`,q));
+  box.innerHTML=abas+`<div class="tools filtros">${selUI('prod_linha',[['linha','De linha'],['fora','Fora de linha'],['todos','Todos']],'Situação','linha')}${periodoUI('prod')}${selUI('prod_cfop',[['todos','Todos os CFOPs'],...cfops.map(c=>[c,c+' · '+(descCfop(c)||tipoCfop(c).t)])],'CFOP')}${selUI('prod_cli',[['todos','Todos os clientes'],...clientes.map(c=>[c,c])],'Cliente')}${buscaUI('prod','Código, descrição, NCM ou cliente')}${chkClasseUI('prod')}</div>`+
+  tabela('prod',[{k:'cod',l:'Código',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:r=>`<span title="${esc(r.desc)}">${esc(r.desc)}</span>`},{k:'un',l:'UM'},{k:'cliTxt',l:'Cliente',cls:()=>'estreita',f:r=>`<span title="${esc(r.cliTxt)}">${esc(r.cliTxt)}</span>`},{k:'q',l:'Qtde',num:1,f:r=>num(r.q,0)},{k:'preco',l:'Preço',num:1,f:r=>num(r.preco,2)},{k:'total',l:'Valor',num:1,f:r=>brl(r.total)},{k:'ultimo',l:'Último',f:r=>dt(r.ultimo)},{k:'linha',l:'Situação',v:r=>r.linha==='linha'?'De linha':'Fora de linha',f:r=>`<select class="clsel prod-linha${r.linha==='fora'?' fora':''}" data-prodlinha="${esc(r.cod)}" aria-label="Situação do produto ${esc(r.cod)}"><option value="linha"${r.linha==='linha'?' selected':''}>De linha</option><option value="fora"${r.linha==='fora'?' selected':''}>Fora de linha</option></select>`}],R,{ordem:'total',desc:true,cls:'compacto fit'});
 }
 
 /* ---------- Entradas: NF-e ---------- */
@@ -1330,8 +1329,6 @@ document.addEventListener('click',e=>{
   if(t.closest('#fpvExcel')){exportaFpv();return}
   if(t.closest('#fatExcel')){exportaFatExcel();return}
   if(t.closest('#fatPdf')){exportaFatPdf();return}
-  if(t.closest('#tpBusca')){tpBuscar();return}
-  if(t.closest('#tpLimpa')){M.ui.tp_f={grupo:'todos',pct:'',t99:false};rerender();return}
   if(t.closest('#tpExcel')){exportaTpExcel();return}
   if(t.closest('#tpPdf')){exportaTpPdf();return}
   if(t.closest('#fpvPdf')){window.print();return}
@@ -1367,6 +1364,9 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.fpvpreco){const raw=t.value.trim();const v=raw===''?'':+raw.replace(/\./g,'').replace(',','.');if(raw!==''&&!(isFinite(v)&&v>0)){toast('Preço inválido. Use números, por exemplo 12,50.');return}salvaFicha(t.dataset.fpvpreco,{precoSim:v},v===''?'Preço médio de volta.':'Preço para simular salvo.');return}
   if(t.dataset.fpvprem){const k=t.dataset.fpvprem,raw=t.value.trim();const v=raw===''?'':+(k==='horaMaq'?raw.replace(/\./g,''):raw).replace(',','.');if(raw!==''&&!(isFinite(v)&&v>=0&&(k==='horaMaq'?v<100000:v<100))){toast(k==='horaMaq'?'Valor inválido.':'Percentual inválido.');return}salvaFpv({[k]:v});return}
+  if(t.dataset.prodlinha){const c=t.dataset.prodlinha,v=t.value==='fora'?'fora':'linha';if(!S.db){toast('Sem conexão com a base. Não foi salvo.');rerender();return}
+    const antes=(M.prodLinha||{})[c];M.prodLinha={...(M.prodLinha||{}),[c]:{linha:v,em:new Date().toISOString(),por:S.nome||S.perfil||''}};
+    S.db.doc('prodlinha/'+c).set(M.prodLinha[c]).then(()=>{toast(v==='fora'?'Produto marcado como fora de linha.':'Produto marcado como de linha.');rerender()}).catch(()=>{M.prodLinha={...M.prodLinha,[c]:antes};toast('Não foi possível salvar. Tente novamente.');rerender()});return}
   const numBr=raw=>raw===''?'':+raw.replace(/\./g,'').replace(',','.');
   if(t.dataset.fpvkg){const v=numBr(t.value.trim());if(v!==''&&!(isFinite(v)&&v>=0)){toast('Valor inválido. Use números, por exemplo 12,50.');return}const m={...(fpvPrem().mpKg)};if(v==='')delete m[t.dataset.fpvkg];else m[t.dataset.fpvkg]=v;salvaFpv({mpKg:m});return}
   if(t.dataset.fpvemb){const v=numBr(t.value.trim());if(v!==''&&!(isFinite(v)&&v>=0)){toast('Valor inválido. Use números, por exemplo 0,05.');return}salvaFicha(t.dataset.fpvemb,{embSim:v},v===''?'Embalagem calculada de volta.':'Embalagem salva.');return}
@@ -1404,6 +1404,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.mb){M.ui['b
 /* custos manuais e DRE salvos no banco */
 (function esperaDb(){if(!S.db){setTimeout(esperaDb,500);return}
   S.db.collection('custos').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.custosManuais=o;if(['estrutura','mc','dre','produtos','formacao','custonf','fpvenda'].includes(M.atual)&&!(document.activeElement?.dataset?.custo)&&!(document.activeElement?.dataset?.itcampo))rerender()},()=>{});
+  S.db.collection('prodlinha').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.prodLinha=o;if(M.atual==='produtos'&&!document.activeElement?.dataset?.prodlinha)rerender()},()=>{});
   S.db.collection('formacao').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.form=o;if((M.atual==='formacao'||M.atual==='fpvenda')&&!document.activeElement?.dataset?.fpf&&!document.activeElement?.dataset?.fpmp&&!document.activeElement?.dataset?.fpvpreco&&!document.activeElement?.dataset?.fpvemb&&!document.activeElement?.dataset?.fpvinj)rerender()},()=>{});
   S.db.collection('classif').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.classif=o;if(!document.activeElement?.dataset?.cls)rerender()},()=>{});
   S.db.doc('config/categorias').onSnapshot(s=>{M.cats=s.exists?(s.data().lista||[]):[];if(['forn','nfe'].includes(M.atual))rerender()},()=>{});
@@ -1422,4 +1423,3 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.mb){M.ui['b
 /* Abre o módulo da URL ao carregar. */
 setTimeout(()=>{const t=location.hash.slice(1)||'home';if(window.MOD&&t)window.MOD.mostrar(t)},0);
 
-addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='tpPct'){e.preventDefault();tpBuscar()}});
