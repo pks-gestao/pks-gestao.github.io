@@ -693,6 +693,8 @@ body{background:var(--bg)}
 .vx-acoes{white-space:nowrap}
 /* PCP: linha finalizada em cinza e status Etiqueta liberada (02/12/2026) */
 .vx-itens tr.vx-fim>td{background:var(--sunken);color:var(--muted)}.vx-itens tr.vx-fim .pill{filter:grayscale(1);opacity:.85}
+.vx-itens tr.vx-fim-c{cursor:pointer}.vx-itens tr.vx-fim-c:hover>td{background:color-mix(in srgb,var(--sunken) 80%,var(--line))}.vx-itens tr.vx-fim-c:focus-visible{outline:2px solid var(--red);outline-offset:-2px}.vx-seta{color:var(--muted);width:1%}
+.vx-fim-det{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:2px 0}
 .pill.vx-etq-ok{background:var(--sunken);color:var(--muted);border:1px solid var(--line);filter:none;opacity:1}
 tr.vx-painel td{background:var(--sunken)}
 .vx-conf{display:grid;gap:10px;padding:6px 2px}.vx-opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -1609,5 +1611,5 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=1351b2d6cc"></script>
+<script src="modulos.js?v=59d67316bc"></script>
 </body></html>

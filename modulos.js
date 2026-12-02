@@ -1036,6 +1036,14 @@ function renderPcpVaeso(){
   const linFim=r=>r.status==='aberta'?vxManual(r)||linOk(r):r.status!=='cancelada';
   const etqOk='<span class="pill vx-etq-ok" title="Linha finalizada: etiqueta liberada">Etiqueta liberada</span>';
   const finLin=r=>r.status==='aberta'&&vxManual(r)?' <span class="pill p-done" title="Dada como produzida na PKS, sem apontamento">Produzida</span>':linOk(r)?' <span class="pill p-done" title="Linha finalizada">Finalizada</span>':'';
+  /* Linha finalizada compacta (02/12/2026, pedido do Chai): uma linha só, com quantidade e Finalizada, sem botões.
+     Clicar abre os detalhes (quando e quem apontou, envio, etiqueta) e, no site, o Alterar. */
+  const fimAb=ui('vx_fimab',()=>new Set());
+  const vxFimLinha=(o,r)=>{const ab=fimAb.has(r.k),pq=r.prod?n0(r.prod.qtd):'–';
+    let t=`<tr class="vx-fim vx-fim-c" data-vxfim="${esc(r.k)}" role="button" tabindex="0" aria-expanded="${ab}"><td class="mono">${r.opPks?esc(r.opPks):'–'}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td class="vx-acoes"><b>${pq}</b> ${finLin(r).trim()||'<span class="pill p-done">Finalizada</span>'}</td><td class="vx-seta" aria-hidden="true">${ab?'▾':'›'}</td></tr>`;
+    if(ab)t+=`<tr class="vx-fim vx-fim-d"><td colspan="7"><div class="vx-fim-det"><span>${chip(r)}</span>${envio(r)?`<span>${envio(r)}</span>`:''}${etq?`<span>${etqOk}</span>`:''}${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">Alterar</button>`:''}</div></td></tr>`;
+    if(aberto.has(r.k)&&site&&o.status==='aberta')t+=vxPainel(r);
+    return t};
   const envio=r=>!r.env||r.env.acao==='desfazer'&&r.env.envio==='enviado'?'':r.env.envio==='enviado'?'<span class="small vx-ok" title="Recebido pela Vaeso">✓ enviado</span>':`<span class="small txt-stop" title="${esc(r.env.erro||'')}">a enviar</span>`;
   const stPill=o=>vxProduzida(o)?'<span class="pill p-done">Produzida</span>':o.status==='aberta'?(o.feito>0?'<span class="pill p-ready">Parcial</span>':'<span class="pill p-open">Em aberto</span>'):o.status==='cancelada'?'<span class="pill p-stop">Cancelada</span>':'<span class="pill p-done">Concluída</span>';
   for(const o of lista){const oa=ordAb.has(String(o.id));
@@ -1044,8 +1052,8 @@ function renderPcpVaeso(){
       ${!etq||o.status==='cancelada'?'':o.itens.length&&o.itens.every(linFim)?etqOk.replace('Etiqueta liberada','Etiquetas liberadas'):`<button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" title="Liberar as etiquetas de todos os produtos da ordem">Liberar etiquetas</button>`}
       ${site&&o.status==='aberta'&&!vxProduzida(o)?`<button type="button" class="bt vx-bt" data-vxenc="${esc(o.id)}" ${M.vxOcupado?'disabled':''}>Encerrar</button>`:''}</header>
       ${!oa?'':`<div class="scroll"><table class="compacto fit vx-itens"><thead><tr><th>OP PKS</th><th>SKU</th><th>Descrição</th><th class="num">Pedido</th><th class="num">Entregue</th><th>Produzido PKS</th><th></th></tr></thead><tbody>${o.itens.map(r=>
-      `<tr${linFim(r)?' class="vx-fim"':''}><td class="mono">${r.opPks?esc(r.opPks):'<span class="muted">–</span>'}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td>${chip(r)}${finLin(r)} ${envio(r)}</td>
-       <td class="vx-acoes">${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">${r.prod?'Alterar':'Produzido'}</button>`:''}${!etq||r.status==='cancelada'?'':linFim(r)?' '+etqOk:` <button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" data-vxetqk="${esc(r.k)}" title="Liberar as etiquetas deste produto">Liberar etiquetas</button>`}</td></tr>${aberto.has(r.k)&&site&&o.status==='aberta'?vxPainel(r):''}`).join('')}</tbody></table></div>`}</section>`;
+      (linFim(r)?vxFimLinha(o,r):`<tr${linFim(r)?' class="vx-fim"':''}><td class="mono">${r.opPks?esc(r.opPks):'<span class="muted">–</span>'}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td>${chip(r)}${finLin(r)} ${envio(r)}</td>
+       <td class="vx-acoes">${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">${r.prod?'Alterar':'Produzido'}</button>`:''}${!etq||r.status==='cancelada'?'':linFim(r)?' '+etqOk:` <button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" data-vxetqk="${esc(r.k)}" title="Liberar as etiquetas deste produto">Liberar etiquetas</button>`}</td></tr>${aberto.has(r.k)&&site&&o.status==='aberta'?vxPainel(r):''}`)).join('')}</tbody></table></div>`}</section>`;
   }
   box.innerHTML=h;
   const inp=document.getElementById('vxQtd');if(inp&&M.vxFoco){inp.focus();M.vxFoco=false}
@@ -1365,7 +1373,8 @@ document.addEventListener('click',e=>{
   const vq=t.closest('[data-vxetq]');if(vq){if(typeof podeVer==='function'&&!podeVer('pcpetiq'))return;toast(vq.dataset.vxetqk?'Liberar etiquetas deste produto: a ligação com o Gestão Vaeso ainda vai ser feita.':'Liberar etiquetas da ordem: a ligação com o Gestão Vaeso ainda vai ser feita.');return}
   const pr=t.closest('[data-prt]');if(pr){marcaProtheus(pr.dataset.prt,true);return}
   const pv=t.closest('[data-prtvolta]');if(pv){marcaProtheus(pv.dataset.prtvolta,false);return}
-  const vr=t.closest('[data-vxord]');if(vr){umaSo(ui('vx_ord',()=>new Set()),vr.dataset.vxord);ui('vx_open',()=>new Set()).clear();M.ui.vx_modo='';M.vxErro='';M.vxVal='';rerender();document.querySelector(`[data-vxord="${CSS.escape(vr.dataset.vxord)}"]`)?.focus();return}
+  const vr=t.closest('[data-vxord]');if(vr){umaSo(ui('vx_ord',()=>new Set()),vr.dataset.vxord);ui('vx_open',()=>new Set()).clear();ui('vx_fimab',()=>new Set()).clear();M.ui.vx_modo='';M.vxErro='';M.vxVal='';rerender();document.querySelector(`[data-vxord="${CSS.escape(vr.dataset.vxord)}"]`)?.focus();return}
+  const vf=t.closest('tr[data-vxfim]');if(vf){umaSo(ui('vx_fimab',()=>new Set()),vf.dataset.vxfim);rerender();document.querySelector(`tr[data-vxfim="${CSS.escape(vf.dataset.vxfim)}"]`)?.focus();return}
   const vo=t.closest('[data-vxopen]');if(vo){umaSo(ui('vx_open',()=>new Set()),vo.dataset.vxopen);M.ui.vx_modo='';M.vxErro='';M.vxVal='';rerender();return}
   const vm=t.closest('[data-vxmodo]');if(vm){M.ui.vx_modo=vm.dataset.vxmodo;M.vxErro='';M.vxFoco=true;rerender();return}
   const vk=t.closest('[data-vxok]');if(vk){vxEnviar(vk.dataset.vxok,'confirmar',vk.dataset.conf);return}
@@ -1377,7 +1386,7 @@ document.addEventListener('click',e=>{
   const fo=t.closest('[data-fpopen]');if(fo){const s=ui('fp_open',()=>new Set());const k=fo.dataset.fpopen;umaSo(s,k);rerender();return}
   const er=t.closest('tr[data-est]');if(er){const s=ui('est_open',()=>new Set());const k=er.dataset.est;umaSo(s,k);rerender();return}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.atual==='fpvenda'&&M.ui.fpv_q){fpvFecha();return}if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('tr[data-est],tr[data-nfopen],tr[data-fatnota],tr[data-estq],[data-fatbar],[data-vxord],[data-fpopen],[data-cnfopen],td[data-fpvq]')){e.preventDefault();e.target.click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.atual==='fpvenda'&&M.ui.fpv_q){fpvFecha();return}if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('tr[data-est],tr[data-nfopen],tr[data-fatnota],tr[data-estq],[data-fatbar],[data-vxord],tr[data-vxfim],[data-fpopen],[data-cnfopen],td[data-fpvq]')){e.preventDefault();e.target.click()}});
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.fpvpreco){const raw=t.value.trim();const v=raw===''?'':+raw.replace(/\./g,'').replace(',','.');if(raw!==''&&!(isFinite(v)&&v>0)){toast('Preço inválido. Use números, por exemplo 12,50.');return}salvaFicha(t.dataset.fpvpreco,{precoSim:v},v===''?'Preço médio de volta.':'Preço para simular salvo.');return}
