@@ -1070,7 +1070,9 @@ function perfilUI(){if(!S.perfil)return;const n=S.nome||S.perfil;$('perfilNome')
    O acesso de cada pessoa continua gravado em usuarios/<id>.abas (é o que o banco e a função da Vaeso conferem): ao mudar o setor
    da pessoa ou as telas do setor, as abas das pessoas daquele setor são regravadas. Setores em config/setores, nomes em pessoas/<id>.
    No site, "Enviar convite" chama a função pks-convite: a pessoa recebe um link, abre o site e cria a senha. */
-const GRUPOS_ABAS=()=>MODS.filter(m=>m[0]!=='config').map(([k,l,a])=>[l,a.filter(x=>x[0]!=='-'&&x[0]!=='estmov'&&x[0]!=='tabpreco')]);
+/* Permissões que não são telas do menu, mas se marcam no setor como se fossem (02/12/2026): pcpetiq = botão Liberar etiquetas do PCP. */
+const PERM_EXTRA={pcp:[['pcpetiq','Liberar etiquetas']]};
+const GRUPOS_ABAS=()=>MODS.filter(m=>m[0]!=='config').map(([k,l,a])=>[l,[...a.filter(x=>x[0]!=='-'&&x[0]!=='estmov'&&x[0]!=='tabpreco'),...(PERM_EXTRA[k]||[])]]);
 function setoresAtuais(){
   if(S.setores)return S.setores;
   const nomes=[...new Set([...SETORES,...S.usuarios.map(x=>x.setor).filter(Boolean)])];
@@ -1139,7 +1141,7 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.closest('[data-setornovo]')){const n=($('cfgSetorNovo')?.value||'').trim();if(!n){$('cfgSetorNovo')?.focus();return}
     if(setoresAtuais().some(x=>x.nome.toLowerCase()===n.toLowerCase())){toast('Esse setor já existe.');return}await salvaSetores([...setoresAtuais(),{nome:n,abas:[]}],`Setor ${n} criado.`);renderConfig();return}
   const sr=t.closest('[data-setorrem]');if(sr){const n=sr.dataset.setorrem;if(!confirm(`Remover o setor ${n}?`))return;await salvaSetores(setoresAtuais().filter(x=>x.nome!==n),'Setor removido.');renderConfig();return}
-  const stu=t.closest('[data-setortudo]');if(stu){await aplicaSetor(stu.dataset.setortudo,ABAS.filter(a=>a!=='config'&&a!=='estmov'&&a!=='tabpreco'));return}});
+  const stu=t.closest('[data-setortudo]');if(stu){await aplicaSetor(stu.dataset.setortudo,[...ABAS.filter(a=>a!=='config'&&a!=='estmov'&&a!=='tabpreco'),...Object.values(PERM_EXTRA).flat().map(x=>x[0])]);return}});
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.dataset.usetor){const st=t.value,x=S.usuarios.find(u=>u.id===t.dataset.usetor);await salvaUsuario(t.dataset.usetor,x?.admin?{setor:st}:{setor:st,abas:st?abasDoSetor(st):[]});return}
   if(t.dataset.unome){await salvaNome(t.dataset.unome,t.value);return}
@@ -1604,5 +1606,5 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=39585af667"></script>
+<script src="modulos.js?v=f145dc3c7a"></script>
 </body></html>
