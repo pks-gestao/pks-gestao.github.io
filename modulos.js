@@ -1012,15 +1012,17 @@ async function marcaProtheus(id,on){
 function renderPcpVaeso(){
   const box=$('v-pcpvaeso');
   if(!M.vxPronto){box.innerHTML=esperando('Carregando as ordens de produção da Vaeso…');return}
-  const tela=ui('vx_tela','ordens'),navTela=`<nav class="nfa-tabs vx-telas" aria-label="Telas do PCP">${[['ordens','Ordens'],['protheus','Protheus']].map(([k,l])=>`<button data-uiset="vx_tela" data-v="${k}" aria-pressed="${tela===k}">${l}</button>`).join('')}</nav>`;
+  const tela=ui('vx_tela','ordens'),navTela=`<nav class="nfa-tabs vx-telas" aria-label="Telas do PCP">${[['ordens','Ordens'],['produzidos','Produzidos'],['protheus','Protheus']].map(([k,l])=>`<button data-uiset="vx_tela" data-v="${k}" aria-pressed="${tela===k}">${l}</button>`).join('')}</nav>`;
   if(tela==='protheus'){renderProtheus(box,navTela);return}
+  /* PCP › Produzidos (pedido do Chai, 02/12/2026): o quadro dos últimos 7 dias saiu de Ordens e ganhou aba própria. */
+  if(tela==='produzidos'){box.innerHTML=navTela+quadroProduzidos();return}
   const O=vxOrdens(),q=ui('b_vx',''),aba=ui('vx_aba','abertas'),aberto=ui('vx_open',()=>new Set()),ordAb=ui('vx_ord',()=>new Set()),site=!!window.pksFuncao;
   const abertas=O.filter(o=>o.status==='aberta'&&!vxProduzida(o)),fin=O.filter(o=>o.status!=='aberta'||vxProduzida(o));
   const casaO=o=>casa(`${o.numero} ${o.obs} ${o.itens.map(r=>r.sku+' '+r.desc+' '+r.opPks).join(' ')}`,q);
   const lista=(aba==='abertas'?abertas:fin).filter(casaO),meta=M.vxMeta||{},itAb=abertas.flatMap(o=>o.itens).filter(r=>!vxManual(r));
   const kpi=(t,v,s,i)=>cardK(t,v,s,i);
   const quando=meta.ultimoPuxar||meta.em?new Date(meta.ultimoPuxar||meta.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'–';
-  let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p>${quadroProduzidos()}<div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens','ord')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada','alerta')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'','pecas')}</div>
+  let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p><div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens','ord')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada','alerta')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'','pecas')}</div>
   <nav class="nfa-tabs vx-abas" aria-label="Situação das ordens">${[['abertas','Em aberto',abertas.length],['finalizadas','Finalizadas',fin.length]].map(([k,l,n])=>`<button data-uiset="vx_aba" data-v="${k}" aria-pressed="${aba===k}">${l} <span class="small">${n}</span></button>`).join('')}</nav>
   <div class="tools filtros">${buscaUI('vx','OC, OP da PKS, SKU ou descrição')}</div>`;
   if(!site)h+=`<p class="small muted">A confirmação do produzido é feita no site do PKS (pks-gestao.github.io). Aqui a lista é só para consulta.</p>`;
@@ -1033,10 +1035,11 @@ function renderPcpVaeso(){
   for(const o of lista){const oa=ordAb.has(String(o.id));
     h+=`<section class="vx-ordem${oa?' aberta':''}"><header class="vx-cab" data-vxord="${esc(o.id)}" role="button" tabindex="0" aria-expanded="${oa}"><span class="seta" aria-hidden="true">${oa?'▾':'›'}</span><div class="vx-tit"><b>${esc(o.numero)}</b> ${stPill(o)}<span class="small muted">Emissão ${dt(o.emitida)}${o.prevista?' · prevista '+dt(o.prevista):''}${o.obs?' · '+esc(o.obs):''}</span></div>
       <div class="vx-prog" title="${num(o.pct,0)}% confirmado como produzido"><span class="small"><b>${n0(o.feito)}</b> de ${n0(o.ped)} pç</span><span class="pcp-bar"><i style="width:${o.pct}%"></i></span></div>
+      ${site?`<button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" title="Liberar as etiquetas de todos os produtos da ordem">Liberar etiquetas</button>`:''}
       ${site&&o.status==='aberta'&&!vxProduzida(o)?`<button type="button" class="bt vx-bt" data-vxenc="${esc(o.id)}" ${M.vxOcupado?'disabled':''}>Encerrar</button>`:''}</header>
       ${!oa?'':`<div class="scroll"><table class="compacto fit vx-itens"><thead><tr><th>OP PKS</th><th>SKU</th><th>Descrição</th><th class="num">Pedido</th><th class="num">Entregue</th><th>Produzido PKS</th><th></th></tr></thead><tbody>${o.itens.map(r=>
       `<tr><td class="mono">${r.opPks?esc(r.opPks):'<span class="muted">–</span>'}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td>${chip(r)}${finLin(r)} ${envio(r)}</td>
-       <td>${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">${r.prod?'Alterar':'Produzido'}</button>`:''}</td></tr>${aberto.has(r.k)&&site&&o.status==='aberta'?vxPainel(r):''}`).join('')}</tbody></table></div>`}</section>`;
+       <td class="vx-acoes">${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">${r.prod?'Alterar':'Produzido'}</button>`:''}${site?` <button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" data-vxetqk="${esc(r.k)}" title="Liberar as etiquetas deste produto">Liberar etiquetas</button>`:''}</td></tr>${aberto.has(r.k)&&site&&o.status==='aberta'?vxPainel(r):''}`).join('')}</tbody></table></div>`}</section>`;
   }
   box.innerHTML=h;
   const inp=document.getElementById('vxQtd');if(inp&&M.vxFoco){inp.focus();M.vxFoco=false}
@@ -1352,6 +1355,8 @@ document.addEventListener('click',e=>{
   const fc=t.closest('[data-fatbar]');if(fc){const [de,ate,mes]=fc.dataset.fatbar.split('|');Object.assign(ui('per_fat',()=>({})),mes?{modo:'mes',de,ate}:{modo:'int',de,ate});M.ui.fat_vis='notas';perMudou();document.querySelector('#v-faturamento .seg[aria-label="Visão"]')?.scrollIntoView({block:'start',behavior:'smooth'});return}
   const no=t.closest('tr[data-nfopen]');if(no){const s=ui('nfa_open',()=>new Set());const k=no.dataset.nfopen;umaSo(s,k);rerender();return}
   const ve=t.closest('[data-vxenc]');if(ve){vxEncerrar(ve.dataset.vxenc);return}
+  /* Liberar etiquetas (02/12/2026): por enquanto só o botão; a ligação com o Gestão Vaeso vem depois. */
+  const vq=t.closest('[data-vxetq]');if(vq){toast(vq.dataset.vxetqk?'Liberar etiquetas deste produto: a ligação com o Gestão Vaeso ainda vai ser feita.':'Liberar etiquetas da ordem: a ligação com o Gestão Vaeso ainda vai ser feita.');return}
   const pr=t.closest('[data-prt]');if(pr){marcaProtheus(pr.dataset.prt,true);return}
   const pv=t.closest('[data-prtvolta]');if(pv){marcaProtheus(pv.dataset.prtvolta,false);return}
   const vr=t.closest('[data-vxord]');if(vr){umaSo(ui('vx_ord',()=>new Set()),vr.dataset.vxord);ui('vx_open',()=>new Set()).clear();M.ui.vx_modo='';M.vxErro='';M.vxVal='';rerender();document.querySelector(`[data-vxord="${CSS.escape(vr.dataset.vxord)}"]`)?.focus();return}
