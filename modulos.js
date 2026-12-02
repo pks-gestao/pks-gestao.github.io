@@ -948,10 +948,31 @@ const vxNumero=o=>/^\d+$/.test(String(o.numero||''))?'OC '+o.numero:String(o.num
 function vxOrdens(){
   return Object.values(M.vxOps||{}).map(o=>{
     const itens=(o.itens||[]).map(it=>{const id=o.id+'|'+it.produto_id;return {k:id,op_id:o.id,numero:vxNumero(o),status:o.status,produto_id:it.produto_id,sku:it.sku||'',desc:it.descricao||'',
-      opPks:it.op_pks||'',qtd:+it.qtd||0,entregue:+it.entregue||0,prod:it.produzido||null,env:(M.vxProd||{})[id]}});
+      opPks:it.op_pks||'',qtd:+it.qtd||0,entregue:+it.entregue||0,prod:it.produzido||null,env:(M.vxProd||{})[id],etq:it.etiqueta_liberada_em||(o.emitida_em&&String(o.emitida_em).slice(0,10)<ETQ_CORTE?'antes':null)}});
     const ped=itens.reduce((a,r)=>a+r.qtd,0),feito=itens.reduce((a,r)=>a+(r.prod?r.prod.qtd:0),0);
     return {id:o.id,numero:vxNumero(o),emitida:o.emitida_em||'',prevista:o.prevista_em||'',status:o.status,obs:o.obs||'',itens,ped,feito,pct:ped?Math.min(100,feito/ped*100):0}})
     .sort((a,b)=>a.emitida.localeCompare(b.emitida)||String(a.numero).localeCompare(String(b.numero),'pt-BR',{numeric:true}));
+}
+/* Etiquetas (pedido do Chai, 02/12/2026): ordens emitidas antes de 01/12/2026 já contam como liberadas; dali em diante, pendentes até Liberar etiquetas. */
+const ETQ_CORTE='2026-12-01';
+/* Romaneios de coleta da Vaeso (02/12/2026): a função pks-vaeso grava em vaeso_rom; o novo (sem visto_em) fica em alerta em Ordens até alguém dar Visto. */
+const hora=d=>d&&!isNaN(new Date(d))?new Date(d).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'–';
+function romItens(r){const I=r.itens||[];if(!I.length)return '<p class="small muted">Sem itens.</p>';
+  return `<div class="scroll"><table class="compacto fit"><thead><tr><th>SKU</th><th>Descrição</th><th class="num">Pallets</th><th class="num">Pç/pallet</th><th class="num">Peças</th></tr></thead><tbody>${I.map(i=>`<tr><td class="mono">${esc(i.sku||'')}</td><td class="trunca"><span title="${esc(i.descricao||'')}">${esc(i.descricao||'')}</span></td><td class="num">${i.pallets!=null&&i.pallets!==''?n0(i.pallets):'–'}</td><td class="num">${i.por_pallet?n0(i.por_pallet):'–'}</td><td class="num">${n0(i.pecas||0)}</td></tr>`).join('')}<tr class="tot"><td colspan="2"><b>Total</b></td><td class="num"><b>${r.pallets!=null&&r.pallets!==''?n0(r.pallets):'–'}</b></td><td></td><td class="num"><b>${n0(r.pecas||0)}</b></td></tr></tbody></table></div>`}
+function quadroRomaneios(site){
+  const R=Object.values(M.vxRom||{}).sort((a,b)=>String(b.finalizado_em||'').localeCompare(String(a.finalizado_em||'')));if(!R.length)return '';
+  const novos=R.filter(r=>!r.visto_em),ab=ui('vx_rom',''),ult=R.find(r=>r.visto_em);
+  const det=r=>ab===String(r.id)?romItens(r):'';
+  const bVer=r=>`<button type="button" class="lnk" data-uiset="vx_rom" data-v="${ab===String(r.id)?'':esc(r.id)}" aria-expanded="${ab===String(r.id)}">${ab===String(r.id)?'Ocultar itens':'Ver itens'}</button>`;
+  let h=novos.map(r=>`<section class="nfa-painel vx-rom vx-rom-novo" aria-label="Romaneio novo"><div class="vx-rom-t"><span class="pill p-stop">Novo</span><b>Romaneio de coleta nº ${esc(r.numero)}</b><span class="small">chegou em ${hora(r.finalizado_em)}${r.finalizado_por?', por '+esc(r.finalizado_por):''} · ${n0(r.pecas||0)} pç${r.pallets?' · '+n0(r.pallets)+' pallets':''}</span>${bVer(r)}${site?`<button type="button" class="bt bt-red vx-bt" data-romvisto="${esc(r.id)}" ${M.vxOcupado?'disabled':''}>Visto</button>`:''}</div>${det(r)}</section>`).join('');
+  if(!novos.length&&ult)h+=`<p class="small muted vx-rom-ult">Último romaneio de coleta: nº ${esc(ult.numero)}, de ${hora(ult.finalizado_em)} · visto ${hora(ult.visto_em)}${ult.visto_por?' por '+esc(ult.visto_por):''} ${bVer(ult)}</p>${det(ult)}`;
+  return h}
+async function romVisto(id){
+  if(!window.pksFuncao){toast('Dar o romaneio como visto só pelo site do PKS.');return}if(M.vxOcupado)return;
+  M.vxOcupado=true;rerender();
+  try{const r=await window.pksFuncao('pks-vaeso',{acao:'visto',id});if(r?.romaneio)M.vxRom={...(M.vxRom||{}),[String(id)]:r.romaneio};toast('Romaneio dado como visto. O alerta saiu aqui e na Vaeso.')}
+  catch(e){toast(e.message||'Não foi possível marcar como visto.')}
+  M.vxOcupado=false;rerender();
 }
 const vxLinhas=()=>vxOrdens().flatMap(o=>o.itens);
 /* Linha dada como produzida só na PKS (pcp_linhas semApontar, 27/11/2026): sem apontamento, sem estoque e sem ir à Vaeso */
@@ -1024,24 +1045,26 @@ function renderPcpVaeso(){
   const lista=(aba==='abertas'?abertas:fin).filter(casaO),meta=M.vxMeta||{},itAb=abertas.flatMap(o=>o.itens).filter(r=>!vxManual(r));
   const kpi=(t,v,s,i)=>cardK(t,v,s,i);
   const quando=meta.ultimoPuxar||meta.em?new Date(meta.ultimoPuxar||meta.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'–';
-  let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p><div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens','ord')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada','alerta')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'','pecas')}</div>
+  let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p>${quadroRomaneios(site)}<div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens','ord')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada','alerta')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'','pecas')}</div>
   <nav class="nfa-tabs vx-abas" aria-label="Situação das ordens">${[['abertas','Em aberto',abertas.length],['finalizadas','Finalizadas',fin.length]].map(([k,l,n])=>`<button data-uiset="vx_aba" data-v="${k}" aria-pressed="${aba===k}">${l} <span class="small">${n}</span></button>`).join('')}</nav>
   <div class="tools filtros">${buscaUI('vx','OC, OP da PKS, SKU ou descrição')}</div>`;
   if(!site)h+=`<p class="small muted">A confirmação do produzido é feita no site do PKS (pks-gestao.github.io). Aqui a lista é só para consulta.</p>`;
   if(!lista.length)h+=esperando(O.length?(aba==='abertas'?'Nenhuma ordem em aberto com esse filtro.':'Nenhuma ordem finalizada com esse filtro.'):'Nenhuma ordem recebida da Vaeso ainda.');
   const chip=r=>{if(!r.prod)return '<span class="muted">–</span>';const d=r.prod.qtd-r.qtd;
     return `${n0(r.prod.qtd)} ${Math.abs(d)<1?'<span class="pill p-done">igual</span>':d<0?`<span class="pill p-stop">−${n0(-d)}</span>`:`<span class="pill p-info">+${n0(d)}</span>`}<span class="small muted vx-quem">${dt(String(r.prod.em||'').slice(0,10))} · ${esc(r.prod.por||'')}</span>`};
-  /* Linha finalizada (02/12/2026, pedido do Chai): fica em cinza e, para quem tem pcpetiq, aparece como Etiqueta liberada. */
+  /* Linha finalizada (02/12/2026, pedido do Chai): fica em cinza. Etiqueta liberada = a Vaeso recebeu a liberação
+     (etiqueta_liberada_em, vindo do Gestão Vaeso); até lá aparece o botão Liberar etiquetas, mesmo na linha finalizada. */
   const linOk=r=>r.status==='aberta'&&r.prod&&(r.prod.conferencia==='igual'||r.prod.conferencia==='mais'||+r.prod.qtd>=Math.round(r.qtd)||((M.vxLin||{})[r.k]?.encerrada&&+M.vxLin[r.k].qtd===+r.prod.qtd));
   const linFim=r=>r.status==='aberta'?vxManual(r)||linOk(r):r.status!=='cancelada';
-  const etqOk='<span class="pill vx-etq-ok" title="Linha finalizada: etiqueta liberada">Etiqueta liberada</span>';
+  const etqOk='<span class="pill vx-etq-ok" title="Liberada para Etiquetas da produção no Gestão Vaeso">Etiqueta liberada</span>';
+  const etqBt=(o,r)=>`<button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" data-vxetqk="${esc(r.k)}" ${M.vxOcupado?'disabled':''} title="Liberar as etiquetas deste produto">Liberar etiquetas</button>`;
   const finLin=r=>r.status==='aberta'&&vxManual(r)?' <span class="pill p-done" title="Dada como produzida na PKS, sem apontamento">Produzida</span>':linOk(r)?' <span class="pill p-done" title="Linha finalizada">Finalizada</span>':'';
   /* Linha finalizada compacta (02/12/2026, pedido do Chai): uma linha só, com quantidade e Finalizada, sem botões.
      Clicar abre os detalhes (quando e quem apontou, envio, etiqueta) e, no site, o Alterar. */
   const fimAb=ui('vx_fimab',()=>new Set());
   const vxFimLinha=(o,r)=>{const ab=fimAb.has(r.k),pq=r.prod?n0(r.prod.qtd):'–';
     let t=`<tr class="vx-fim vx-fim-c" data-vxfim="${esc(r.k)}" role="button" tabindex="0" aria-expanded="${ab}"><td class="mono">${r.opPks?esc(r.opPks):'–'}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td class="vx-acoes"><b>${pq}</b> ${finLin(r).trim()||'<span class="pill p-done">Finalizada</span>'}</td><td class="vx-seta" aria-hidden="true">${ab?'▾':'›'}</td></tr>`;
-    if(ab)t+=`<tr class="vx-fim vx-fim-d"><td colspan="7"><div class="vx-fim-det"><span>${chip(r)}</span>${envio(r)?`<span>${envio(r)}</span>`:''}${etq?`<span>${etqOk}</span>`:''}${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">Alterar</button>`:''}</div></td></tr>`;
+    if(ab)t+=`<tr class="vx-fim vx-fim-d"><td colspan="7"><div class="vx-fim-det"><span>${chip(r)}</span>${envio(r)?`<span>${envio(r)}</span>`:''}${!etq||r.status==='cancelada'?'':`<span>${r.etq?etqOk:etqBt(o,r)}</span>`}${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">Alterar</button>`:''}</div></td></tr>`;
     if(aberto.has(r.k)&&site&&o.status==='aberta')t+=vxPainel(r);
     return t};
   const envio=r=>!r.env||r.env.acao==='desfazer'&&r.env.envio==='enviado'?'':r.env.envio==='enviado'?'<span class="small vx-ok" title="Recebido pela Vaeso">✓ enviado</span>':`<span class="small txt-stop" title="${esc(r.env.erro||'')}">a enviar</span>`;
@@ -1049,14 +1072,29 @@ function renderPcpVaeso(){
   for(const o of lista){const oa=ordAb.has(String(o.id));
     h+=`<section class="vx-ordem${oa?' aberta':''}"><header class="vx-cab" data-vxord="${esc(o.id)}" role="button" tabindex="0" aria-expanded="${oa}"><span class="seta" aria-hidden="true">${oa?'▾':'›'}</span><div class="vx-tit"><b>${esc(o.numero)}</b> ${stPill(o)}<span class="small muted">Emissão ${dt(o.emitida)}${o.prevista?' · prevista '+dt(o.prevista):''}${o.obs?' · '+esc(o.obs):''}</span></div>
       <div class="vx-prog" title="${num(o.pct,0)}% confirmado como produzido"><span class="small"><b>${n0(o.feito)}</b> de ${n0(o.ped)} pç</span><span class="pcp-bar"><i style="width:${o.pct}%"></i></span></div>
-      ${!etq||o.status==='cancelada'?'':o.itens.length&&o.itens.every(linFim)?etqOk.replace('Etiqueta liberada','Etiquetas liberadas'):`<button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" title="Liberar as etiquetas de todos os produtos da ordem">Liberar etiquetas</button>`}
+      ${!etq||o.status==='cancelada'?'':o.itens.length&&o.itens.every(r=>r.etq)?etqOk.replace('Etiqueta liberada','Etiquetas liberadas'):`<button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" ${M.vxOcupado?'disabled':''} title="Liberar as etiquetas de todos os produtos da ordem">Liberar etiquetas</button>`}
       ${site&&o.status==='aberta'&&!vxProduzida(o)?`<button type="button" class="bt vx-bt" data-vxenc="${esc(o.id)}" ${M.vxOcupado?'disabled':''}>Encerrar</button>`:''}</header>
       ${!oa?'':`<div class="scroll"><table class="compacto fit vx-itens"><thead><tr><th>OP PKS</th><th>SKU</th><th>Descrição</th><th class="num">Pedido</th><th class="num">Entregue</th><th>Produzido PKS</th><th></th></tr></thead><tbody>${o.itens.map(r=>
       (linFim(r)?vxFimLinha(o,r):`<tr${linFim(r)?' class="vx-fim"':''}><td class="mono">${r.opPks?esc(r.opPks):'<span class="muted">–</span>'}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td>${chip(r)}${finLin(r)} ${envio(r)}</td>
-       <td class="vx-acoes">${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">${r.prod?'Alterar':'Produzido'}</button>`:''}${!etq||r.status==='cancelada'?'':linFim(r)?' '+etqOk:` <button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" data-vxetqk="${esc(r.k)}" title="Liberar as etiquetas deste produto">Liberar etiquetas</button>`}</td></tr>${aberto.has(r.k)&&site&&o.status==='aberta'?vxPainel(r):''}`)).join('')}</tbody></table></div>`}</section>`;
+       <td class="vx-acoes">${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">${r.prod?'Alterar':'Produzido'}</button>`:''}${!etq||r.status==='cancelada'?'':' '+(r.etq?etqOk:etqBt(o,r))}</td></tr>${aberto.has(r.k)&&site&&o.status==='aberta'?vxPainel(r):''}`)).join('')}</tbody></table></div>`}</section>`;
   }
   box.innerHTML=h;
   const inp=document.getElementById('vxQtd');if(inp&&M.vxFoco){inp.focus();M.vxFoco=false}
+}
+/* Liberar etiquetas (02/12/2026): sem k libera a ordem inteira; com k, só aquele produto. Não tem volta. */
+async function vxLiberar(id,k){
+  const o=vxOrdens().find(x=>String(x.id)===String(id));if(!o||M.vxOcupado)return;
+  if(!window.pksFuncao){toast('Liberar etiquetas só pelo site do PKS.');return}
+  const r=k?o.itens.find(x=>x.k===k):null;
+  if(k&&(!r||r.produto_id==null||r.produto_id==='')){toast('Produto sem código na Vaeso. Libere pela ordem inteira.');return}
+  if(!confirm(r?`Liberar as etiquetas de ${r.sku} da ${o.numero}? Elas passam a aparecer em Etiquetas da produção no Gestão Vaeso.`
+    :`Liberar as etiquetas de todos os produtos da ${o.numero}? Elas passam a aparecer em Etiquetas da produção no Gestão Vaeso.`))return;
+  M.vxOcupado=true;rerender();
+  try{const res=await window.pksFuncao('pks-vaeso',r?{acao:'liberar',op_id:o.id,produto_id:r.produto_id}:{acao:'liberar',op_id:o.id});
+    if(res?.op)M.vxOps={...(M.vxOps||{}),[String(o.id)]:res.op};
+    toast(r?`Etiquetas de ${r.sku} liberadas para a Vaeso.`:`Etiquetas da ${o.numero} liberadas para a Vaeso.`)}
+  catch(e){toast(e.message||'Não foi possível liberar as etiquetas.')}
+  M.vxOcupado=false;rerender();
 }
 async function vxEncerrar(id){
   const o=vxOrdens().find(x=>String(x.id)===String(id));if(!o||!window.pksFuncao)return;
@@ -1369,8 +1407,9 @@ document.addEventListener('click',e=>{
   const fc=t.closest('[data-fatbar]');if(fc){const [de,ate,mes]=fc.dataset.fatbar.split('|');Object.assign(ui('per_fat',()=>({})),mes?{modo:'mes',de,ate}:{modo:'int',de,ate});M.ui.fat_vis='notas';perMudou();document.querySelector('#v-faturamento .seg[aria-label="Visão"]')?.scrollIntoView({block:'start',behavior:'smooth'});return}
   const no=t.closest('tr[data-nfopen]');if(no){const s=ui('nfa_open',()=>new Set());const k=no.dataset.nfopen;umaSo(s,k);rerender();return}
   const ve=t.closest('[data-vxenc]');if(ve){vxEncerrar(ve.dataset.vxenc);return}
-  /* Liberar etiquetas (02/12/2026): por enquanto só o botão; a ligação com o Gestão Vaeso vem depois. */
-  const vq=t.closest('[data-vxetq]');if(vq){if(typeof podeVer==='function'&&!podeVer('pcpetiq'))return;toast(vq.dataset.vxetqk?'Liberar etiquetas deste produto: a ligação com o Gestão Vaeso ainda vai ser feita.':'Liberar etiquetas da ordem: a ligação com o Gestão Vaeso ainda vai ser feita.');return}
+  /* Liberar etiquetas (02/12/2026): manda para o Gestão Vaeso pela função pks-vaeso (ação liberar). */
+  const rv=t.closest('[data-romvisto]');if(rv){romVisto(rv.dataset.romvisto);return}
+  const vq=t.closest('[data-vxetq]');if(vq){if(typeof podeVer==='function'&&!podeVer('pcpetiq'))return;vxLiberar(vq.dataset.vxetq,vq.dataset.vxetqk||'');return}
   const pr=t.closest('[data-prt]');if(pr){marcaProtheus(pr.dataset.prt,true);return}
   const pv=t.closest('[data-prtvolta]');if(pv){marcaProtheus(pv.dataset.prtvolta,false);return}
   const vr=t.closest('[data-vxord]');if(vr){umaSo(ui('vx_ord',()=>new Set()),vr.dataset.vxord);ui('vx_open',()=>new Set()).clear();ui('vx_fimab',()=>new Set()).clear();M.ui.vx_modo='';M.vxErro='';M.vxVal='';rerender();document.querySelector(`[data-vxord="${CSS.escape(vr.dataset.vxord)}"]`)?.focus();return}
@@ -1441,6 +1480,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.mb){M.ui['b
   M.carregarPessoas(S.db);
   S.db.collection('protheus_apont').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.prtApont=o;M.prtPronto=true;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{M.prtPronto=true;if(M.atual==='pcpvaeso')rerender()});
   S.db.collection('pcp_linhas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxLin=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
+  S.db.collection('vaeso_rom').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxRom=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
   S.db.doc('meta/vaeso_sync').onSnapshot(s=>{M.vxMeta=s.exists?s.data():null;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
   S.db.doc('config/contabilidade').onSnapshot(s=>{M.config=s.exists?s.data():{};if(['mc','dre','fpvenda'].includes(M.atual)&&!(document.activeElement?.dataset?.cfg))rerender()},()=>{});
   S.db.doc('config/fpvenda').onSnapshot(s=>{M.fpv=s.exists?s.data():{};if(M.atual==='fpvenda'&&!document.activeElement?.dataset?.fpvprem&&!document.activeElement?.dataset?.fpvkg)rerender()},()=>{});
