@@ -1363,6 +1363,8 @@ M.carregarPessoas=db=>db.collection('pessoas').onSnapshot(s=>{const o={};s.docs.
 
 /* ---------- eventos ---------- */
 const RENDER={tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
+/* Telas em arquivo próprio (ex.: comercial.js) se registram aqui e usam os mesmos utilitários. */
+M.registrar=(t,f)=>{RENDER[t]=f;if(M.atual===t)f()};Object.assign(M,{cardK,KICO,brl,num,pct,COLL,esperando,baixaCsv,ui,hojeISO});
 M.atual=null;
 M.vxPainelAtivo=()=>document.activeElement?.id==='vxQtd';
 /* Só um item aberto por vez. */

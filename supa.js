@@ -123,6 +123,30 @@
   window.pksFuncao=async(nome,corpo)=>{await pronto;const {data,error}=await sb.functions.invoke(nome,{body:corpo});
     if(error){let msg='Não foi possível concluir.';try{msg=(await error.context.json()).erro||msg}catch{}throw new Error(msg)}return data};
 
+  /* Comercial (03/12/2026): tabelas próprias de auditoria (pks.orcamentos, orc_emails, orc_propostas, orc_arquivos, orc_mov;
+     supabase/comercial.sql). Nada se apaga; autor, data e trilha são gravados pelo banco. */
+  const LEVE='id,orcamento_id,categoria,nome,tipo,tamanho,sha256,criado_em,criado_por';
+  const ok=r=>{if(r.error)throw new Error(/relation|schema cache|PGRST205/.test(r.error.message)?'SEM_TABELAS':r.error.message);return r.data};
+  window.pksComercial={
+    listar:async()=>{await pronto;return ok(await sb.from('orcamentos').select('*').order('id',{ascending:false}))},
+    criar:async o=>{await pronto;return ok(await sb.from('orcamentos').insert(o).select().single())},
+    alterar:async(id,p)=>{await pronto;return ok(await sb.from('orcamentos').update(p).eq('id',id).select().single())},
+    detalhe:async id=>{await pronto;const [e,p,a,m]=await Promise.all([
+      sb.from('orc_emails').select('*').eq('orcamento_id',id).order('data_email',{ascending:true}),
+      sb.from('orc_propostas').select('*').eq('orcamento_id',id).order('versao',{ascending:true}),
+      sb.from('orc_arquivos').select(LEVE).eq('orcamento_id',id).order('id',{ascending:true}),
+      sb.from('orc_mov').select('*').eq('orcamento_id',id).order('em',{ascending:true})]);
+      return {emails:ok(e),propostas:ok(p),arquivos:ok(a),movs:ok(m)}},
+    email:async o=>{await pronto;return ok(await sb.from('orc_emails').insert(o).select().single())},
+    proposta:async o=>{await pronto;return ok(await sb.from('orc_propostas').insert(o).select().single())},
+    arquivo:async o=>{await pronto;return ok(await sb.from('orc_arquivos').insert(o).select(LEVE).single())},
+    baixar:async id=>{await pronto;return ok(await sb.from('orc_arquivos').select('nome,tipo,conteudo').eq('id',id).single())},
+    comentar:async(id,texto)=>{await pronto;return ok(await sb.from('orc_mov').insert({orcamento_id:id,acao:'comentario',detalhe:{texto}}).select().single())},
+    movs:async(de,ate)=>{await pronto;return ok(await sb.from('orc_mov').select('*').gte('em',de).lt('em',ate).order('em',{ascending:false}).limit(5000))},
+    ouvir:fn=>{let t;const f=()=>{clearTimeout(t);t=setTimeout(fn,300)};
+      const ch=sb.channel('pksorc'+(nCanal++)).on('postgres_changes',{event:'*',schema:'pks',table:'orcamentos'},f).on('postgres_changes',{event:'*',schema:'pks',table:'orc_mov'},f).subscribe();
+      return()=>sb.removeChannel(ch)}};
+
   const CAPS={db,user,downloads};
   window.claude={use:async k=>{await pronto;return CAPS[k]||null}};
 

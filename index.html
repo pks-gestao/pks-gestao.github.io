@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><script src="config.js?v=ac646aef2e"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script><script src="supa.js?v=4c613317a8"></script></head><body><title>Sistema PKS</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><script src="config.js?v=ac646aef2e"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script><script src="supa.js?v=59894e5fdb"></script></head><body><title>Sistema PKS</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -736,12 +736,42 @@ tr.vx-painel td{background:var(--sunken)}
 
 /* Faturamento: botões Excel e PDF e o relatório impresso (30/11/2026) */
 .fat-exp{display:flex;gap:6px;align-self:end;margin-left:auto}
+/* Comercial › Orçamentos e Auditoria (03/12/2026) */
+#v-orcamentos,#v-orcaudit{grid-template-columns:minmax(0,1fr)}
+.orc-kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:14px;gap:12px}
+.orc-barra{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:12px}.orc-barra .cresce{flex:1 1 220px}.orc-barra .campo input{min-width:0}
+.orc-tab tbody tr{cursor:pointer}.orc-tab tbody tr:hover td{background:var(--sunken)}.orc-tab td .pill{font-size:11px}
+.orc-tab td.orc-cli{max-width:200px;overflow:hidden;text-overflow:ellipsis}.orc-tab td.orc-proj{max-width:260px;overflow:hidden;text-overflow:ellipsis}.orc-tab td.orc-ret{max-width:220px;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.orc-tab td.orc-det{white-space:normal;min-width:320px}
+.orc-cab{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;margin-bottom:12px}.orc-cab-t{flex:1 1 320px;display:grid;gap:4px}.orc-cab-t h3{margin:0;font:700 18px var(--body)}
+.orc-cab-i{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13px;color:var(--muted)}.orc-cab-i b{color:var(--ink)}
+.orc-abas{margin-bottom:12px;flex-wrap:wrap}
+.orc-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;align-items:end}
+.orc-form fieldset{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;border:0;border-top:1px solid var(--line);padding:12px 0 4px;margin:0}
+.orc-form legend{font:700 12px var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding-right:8px}
+.orc-form .campo input,.orc-form .campo select,.orc-form textarea{font:14px var(--body);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:100%;box-sizing:border-box;max-width:none}
+.orc-form textarea{resize:vertical}.orc-largo{grid-column:1/-1}.orc-acoes{grid-column:1/-1;display:flex;gap:10px;justify-content:flex-end}
+.orc-form .orc-dir{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;padding-top:4px}
+.orc-up{grid-template-columns:minmax(180px,240px) minmax(0,1fr) auto}.orc-up .orc-acoes{grid-column:auto}
+.orc-coment{grid-template-columns:minmax(0,1fr) auto}.orc-coment .orc-acoes{grid-column:auto}
+.orc-novo{margin-bottom:14px}.orc-novo>summary{list-style:none;width:max-content;margin-bottom:12px}.orc-novo>summary::-webkit-details-marker{display:none}.orc-novo[open]>summary{background:var(--sunken)}
+.orc-corpo .lk{all:unset;cursor:pointer;color:var(--red);text-decoration:underline;font-size:13px}
+.orc-emails{list-style:none;margin:0;padding:0;display:grid;gap:10px}.orc-email{border:1px solid var(--line);border-left:4px solid var(--info,#3b6ea5);border-radius:10px;padding:10px 14px;display:grid;gap:4px}.orc-email.enviado{border-left-color:var(--done,#2e7d4f)}
+.orc-email-cab{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.orc-email-cab .muted{margin-left:auto}
+.orc-corpo-email{white-space:pre-wrap;word-break:break-word;font:13px/1.5 var(--body);background:var(--sunken);border-radius:8px;padding:10px 12px;margin:6px 0;max-height:420px;overflow:auto}
+.orc-hist{list-style:none;margin:10px 0 0;padding:0;display:grid}.orc-hist li{display:grid;grid-template-columns:130px 100px minmax(0,1fr);gap:12px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.orc-h-q{font-size:12px;color:var(--muted)}.orc-h-q b{color:var(--ink);font-weight:600}.orc-hist .pill{justify-self:start}.orc-h-t{word-break:break-word}
+tr.orc-atual td{background:color-mix(in srgb,var(--done-bg) 50%,transparent)}td.orc-obs{white-space:normal;min-width:180px}
+.orc-gav .orc-form{margin-top:10px}
+@media (max-width:700px){.orc-up,.orc-coment{grid-template-columns:1fr}.orc-hist li{grid-template-columns:1fr;gap:4px}.orc-cab .campo{flex:1 1 100%}}
+@media print{.orc-gav{display:none!important}}
 #relPrint{display:none}
 @media print{
   body.imprime-rel>*:not(#relPrint){display:none!important}
   body.imprime-rel #relPrint{display:block;font:11px/1.4 var(--fonte,system-ui),sans-serif;color:#1a1a1a}
   #relPrint header h1{font-size:20px;margin:0 0 2px}#relPrint header p{margin:0 0 14px;color:#555}
   #relPrint h2{font-size:14px;margin:18px 0 6px}
+  #relPrint .orc-pdf-dados th{text-align:left;width:150px;vertical-align:top}#relPrint .orc-pdf-email{border-top:1px solid #ccc;padding:6px 0;break-inside:avoid}#relPrint .orc-pdf-email pre{white-space:pre-wrap;font:10.5px/1.4 inherit;margin:4px 0}#relPrint td.mono{font-size:9px;word-break:break-all}
   #relPrint .rel-k{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
   #relPrint .rel-k div{border:1px solid #ccc;border-radius:10px;padding:10px 12px;display:grid;gap:2px}
   #relPrint .rel-k div.forte{border:2px solid #b22222}
@@ -875,6 +905,8 @@ body{background:var(--bg)}
   <section id="v-faturamento" class="section" hidden></section>
   <section id="v-fpvenda" class="section" hidden></section>
   <section id="v-tabpreco" class="section" hidden></section>
+  <section id="v-orcamentos" class="section" hidden></section>
+  <section id="v-orcaudit" class="section" hidden></section>
   <section id="v-estrutura" class="section" hidden></section>
   <section id="v-custonf" class="section" hidden></section>
   <section id="v-formacao" class="section" hidden></section>
@@ -990,12 +1022,14 @@ const IC={home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
   estruturas:'<path d="M12 3l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4"/>',
   estoque:'<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
   pcp:'<path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5M4 9h0"/><circle cx="17" cy="15" r="0.6"/>',
+  comercial:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18M11 13v2h2v-2"/>',
   contabilidade:'<path d="M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z"/><path d="M6 19a2 2 0 0 1 2-2h11M10 8h6M10 12h4"/>'};
 const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Classificação'],['forn','Fornecedores'],['cfop','CFOP'],['-','Clientes e produtos'],['clientes','Clientes'],['produtos','Produtos']]],
   ['entradas','Entradas',[['-','Lançador de NF'],['notas','Notas para lançar'],['entrada','Entrada de Notas'],['lancadas','Lançadas'],['padrao','Padrão de lançamento'],['-','Análise'],['nfe','NF-e'],['custonf','Custo NF entrada']]],
   ['estruturas','Estruturas',[['estrutura','Estrutura do produto'],['formacao','Formação de preço'],['roteiro','Roteiro']]],
   ['estoque','Estoque',[['estoque','Estoque'],['estmov','Movimentações']]],
   ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso']]],
+  ['comercial','Comercial',[['orcamentos','Orçamentos'],['orcaudit','Auditoria']]],
   ['faturamento','Faturamento',[['faturamento','Faturamento'],['fpvenda','Formação de preço'],['tabpreco','Tabela de preços']]],
   ['contabilidade','Contabilidade',[['mc','MC'],['dre','DRE']]],
   ['config','Configurações',[['config','Usuários']]]];
@@ -1612,5 +1646,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=43bfd43bae"></script>
+<script src="modulos.js?v=99a277411b"></script>
+<script src="comercial.js?v=b0b66c149d"></script>
 </body></html>
