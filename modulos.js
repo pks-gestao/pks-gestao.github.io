@@ -1559,14 +1559,57 @@ document.addEventListener('click',async e=>{const t=e.target.closest?.('[data-pr
   if(t.dataset.prg==='salvar'){prgSalvar();return}
   if(t.dataset.prgcsv){const s=(M.prgSalvas||{})[t.dataset.prgcsv];if(s)prgCsvNec({...prgVazio,...s},s.nome);return}
   if(t.dataset.prgdel){const id=t.dataset.prgdel;try{await S.db.doc('pcp_prog/'+id).delete();const o={...(M.prgSalvas||{})};delete o[id];M.prgSalvas=o;M.ui.prg_conf='';M.ui.prg_sab='';toast('Necessidade excluída.');rerender()}catch{toast('Não foi possível excluir.')}}});
-const RENDER={tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
+/* ---------- PCP › MAPA PKS (pedido do Chai, 04/12/2026): a fábrica em 3D, cópia do Mapa PKS do Gestão Vaeso (mapa3d.js, three.js do jsDelivr).
+   Sem a carga do orçamento da Vaeso. Clicar numa injetora abre a ficha com os moldes do roteiro da PKS na tonelagem dela.
+   O 3D é montado uma vez por visita: rerender não refaz o palco; ao sair da tela o mapa é destruído (M.mostrar). */
+const MAPA_JS='mapa3d.js?v=6b83ae16fe';
+function mapaFicha(){const box=$('mapaFicha');if(!box)return;const id=M.mapaSel,q=(M.mapaMaqs||[]).find(m=>m.id===id);
+  if(!q){box.hidden=true;box.innerHTML='';return}
+  const ton=q.ton?q.ton+'T':'',R=(rotLinhas()||[]).filter(r=>/INJE/i.test(r.Descricao||'')&&ton&&injetora(r.Descricao)===ton);
+  const mol=new Map();for(const r of R){const k=r.Ferramenta||'Sem molde';const o=mol.get(k)||{molde:k,prods:new Set()};o.prods.add(String(r.Produto));mol.set(k,o)}
+  const L=[...mol.values()].sort((a,b)=>COLL.compare(a.molde,b.molde));
+  box.hidden=false;box.innerHTML=`<button type="button" class="cm-fechar" data-mapa="fechar" aria-label="Fechar">×</button><h2>${esc(q.nome)}</h2><div class="cm-marca">Injetora ${esc(q.marca)}${q.ton?' · '+n0(q.ton)+' toneladas':''}</div>
+    <h3>Moldes do roteiro em ${esc(ton||'–')}</h3>${!M.dados.roteiro?'<p class="small muted">Carregando o roteiro…</p>':L.length?`<ul class="cm-seq">${L.map(o=>`<li><b>${esc(o.molde)}</b><small>${[...o.prods].slice(0,8).map(esc).join(', ')}${o.prods.size>8?' e mais '+(o.prods.size-8):''}</small></li>`).join('')}</ul>`:'<p class="small muted">Nenhuma peça do roteiro com injetora dessa tonelagem.</p>'}
+    <p class="small muted">As outras injetoras de ${esc(ton)} também podem rodar esses moldes.</p>`}
+function mapaLista(){const box=$('mapaLista');if(!box)return;box.hidden=!M.mapaListaAb;
+  box.innerHTML=(M.mapaMaqs||[]).map(q=>`<button type="button" data-mapasel="${esc(q.id)}" class="${M.mapaSel===q.id?'cm-sel':''}"><b>${esc(q.nome)}</b><small>${esc(q.marca)}${q.ton?' · '+n0(q.ton)+' t':''}</small></button>`).join('');
+  document.querySelector('[data-mapa="lista"]')?.setAttribute('aria-expanded',!!M.mapaListaAb)}
+function renderPcpMapa(){
+  const box=$('v-pcpmapa');
+  if(M.mapa&&box.querySelector('.cm-palco canvas'))return;
+  M.mapaTg={nomes:true,ponte:false,avatares:false};M.mapaSel=null;M.mapaListaAb=false;
+  box.innerHTML=`<div class="cm-raiz"><div class="cm-mapa"><div class="cm-palco" id="mapaPalco"></div><div class="cm-aviso3d" id="mapaAviso">Montando a fábrica em 3D…</div>
+    <div class="cm-barra3d" id="mapaBarra" hidden><button type="button" class="cm-bt cm-bt--inj" data-mapa="lista" aria-expanded="false">Injetoras</button><button type="button" class="cm-bt" data-mapa="geral">Visão geral</button><button type="button" class="cm-bt" data-mapa="reuniao">Da sala de reunião</button><span class="cm-sep"></span>
+      <button type="button" class="cm-bt" data-mapatg="nomes" aria-pressed="true">Nomes</button><button type="button" class="cm-bt" data-mapatg="ponte" aria-pressed="false">Mover a ponte</button><button type="button" class="cm-bt" data-mapatg="avatares" aria-pressed="false">Avatares</button>
+      <button type="button" class="cm-bt cm-bt--zoom" data-mapa="mais" aria-label="Aproximar">+</button><button type="button" class="cm-bt cm-bt--zoom" data-mapa="menos" aria-label="Afastar">−</button></div>
+    <div class="cm-teclas" id="mapaTeclas" hidden>Setas ou W A S D para andar · + e − para o zoom · arraste para girar</div>
+    <div class="cm-inj-lista" id="mapaLista" hidden></div><aside class="cm-ficha" id="mapaFicha" hidden aria-label="Injetora"></aside></div></div>`;
+  carregar('roteiro').then(()=>mapaFicha()).catch(()=>{});
+  const vez=M.mapaVez=(M.mapaVez||0)+1;
+  import('./'+MAPA_JS).then(({criarMapa,maquinasDaPlanta})=>{
+    const palco=$('mapaPalco');if(vez!==M.mapaVez||!palco||M.atual!=='pcpmapa')return;
+    M.mapaMaqs=maquinasDaPlanta([]);
+    try{M.mapa=criarMapa(palco,{maquinas:M.mapaMaqs,aoEscolher:id=>{M.mapaSel=id;M.mapaListaAb=false;mapaLista();mapaFicha()}});
+      $('mapaAviso').remove();$('mapaBarra').hidden=false;$('mapaTeclas').hidden=false;mapaLista()}
+    catch(e){$('mapaAviso').textContent='Este navegador não conseguiu abrir o 3D.'}
+  }).catch(()=>{const a=$('mapaAviso');if(a)a.textContent='Não foi possível carregar o 3D. Confira a internet e abra a tela de novo.'});
+}
+function mapaFechar(){if(M.mapa){try{M.mapa.destruir()}catch{}M.mapa=null}M.mapaVez=(M.mapaVez||0)+1}
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-mapa],[data-mapatg],[data-mapasel]');if(!t||!M.mapa&&!t.dataset.mapa)return;const m=M.mapa;
+  if(t.dataset.mapasel){M.mapaSel=t.dataset.mapasel;M.mapaListaAb=false;m.escolher(M.mapaSel);mapaLista();mapaFicha();return}
+  if(t.dataset.mapatg){const k=t.dataset.mapatg,v=!M.mapaTg[k];M.mapaTg[k]=v;t.setAttribute('aria-pressed',v);m[k](v);return}
+  const a=t.dataset.mapa;if(!m)return;
+  if(a==='lista'){M.mapaListaAb=!M.mapaListaAb;mapaLista()}else if(a==='geral'||a==='reuniao')m.vista(a);else if(a==='mais')m.zoom(0.7);else if(a==='menos')m.zoom(1.4);
+  else if(a==='fechar'){M.mapaSel=null;m.escolher(null);mapaLista();mapaFicha()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.mapaListaAb){M.mapaListaAb=false;mapaLista()}});
+const RENDER={tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,pcpmapa:renderPcpMapa,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
 /* Telas em arquivo próprio (ex.: comercial.js) se registram aqui e usam os mesmos utilitários. */
 M.registrar=(t,f)=>{RENDER[t]=f;if(M.atual===t)f()};Object.assign(M,{cardK,KICO,brl,num,pct,COLL,esperando,baixaCsv,ui,hojeISO});
 M.atual=null;
 M.vxPainelAtivo=()=>document.activeElement?.id==='vxQtd';
 /* Só um item aberto por vez. */
 const umaSo=(s,k)=>{const a=s.has(k);s.clear();if(!a)s.add(k)};
-M.mostrar=t=>{if(t!==M.atual){const fica={};for(const k of ['fat_cols2','mc_cols','mc_cols_v2'])if(M.ui[k]!==undefined)fica[k]=M.ui[k];M.ui={...fica,...(M._levar||{})};M._levar=null}M.atual=t;if(RENDER[t])RENDER[t]()};
+M.mostrar=t=>{if(t!==M.atual){if(M.atual==='pcpmapa')mapaFechar();const fica={};for(const k of ['fat_cols2','mc_cols','mc_cols_v2'])if(M.ui[k]!==undefined)fica[k]=M.ui[k];M.ui={...fica,...(M._levar||{})};M._levar=null}M.atual=t;if(RENDER[t])RENDER[t]()};
 function perMudou(){for(const k of Object.keys(M.ui))if(k.startsWith('tb_'))M.ui[k].pag=0;rerender()}
 function rerender(){if(RENDER[M.atual]){const ae=document.activeElement,id=ae?.id,ss=ae?.selectionStart;RENDER[M.atual]();if(id){const n=document.getElementById(id);if(n&&n!==ae){n.focus();try{n.setSelectionRange(ss,ss)}catch{}}}}}
 document.addEventListener('click',e=>{
