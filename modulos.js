@@ -959,14 +959,20 @@ const ETQ_CORTE='2026-12-01';
 const hora=d=>d&&!isNaN(new Date(d))?new Date(d).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'–';
 function romItens(r){const I=r.itens||[];if(!I.length)return '<p class="small muted">Sem itens.</p>';
   return `<div class="scroll"><table class="compacto fit"><thead><tr><th>SKU</th><th>Descrição</th><th class="num">Pallets</th><th class="num">Pç/pallet</th><th class="num">Peças</th></tr></thead><tbody>${I.map(i=>`<tr><td class="mono">${esc(i.sku||'')}</td><td class="trunca"><span title="${esc(i.descricao||'')}">${esc(i.descricao||'')}</span></td><td class="num">${i.pallets!=null&&i.pallets!==''?n0(i.pallets):'–'}</td><td class="num">${i.por_pallet?n0(i.por_pallet):'–'}</td><td class="num">${n0(i.pecas||0)}</td></tr>`).join('')}<tr class="tot"><td colspan="2"><b>Total</b></td><td class="num"><b>${r.pallets!=null&&r.pallets!==''?n0(r.pallets):'–'}</b></td><td></td><td class="num"><b>${n0(r.pecas||0)}</b></td></tr></tbody></table></div>`}
-function quadroRomaneios(site){
-  const R=Object.values(M.vxRom||{}).sort((a,b)=>String(b.finalizado_em||'').localeCompare(String(a.finalizado_em||'')));if(!R.length)return '';
-  const novos=R.filter(r=>!r.visto_em),ab=ui('vx_rom',''),ult=R.find(r=>r.visto_em);
-  const det=r=>ab===String(r.id)?romItens(r):'';
-  const bVer=r=>`<button type="button" class="lnk" data-uiset="vx_rom" data-v="${ab===String(r.id)?'':esc(r.id)}" aria-expanded="${ab===String(r.id)}">${ab===String(r.id)?'Ocultar itens':'Ver itens'}</button>`;
-  let h=novos.map(r=>`<section class="nfa-painel vx-rom vx-rom-novo" aria-label="Romaneio novo"><div class="vx-rom-t"><span class="pill p-stop">Novo</span><b>Romaneio de coleta nº ${esc(r.numero)}</b><span class="small">chegou em ${hora(r.finalizado_em)}${r.finalizado_por?', por '+esc(r.finalizado_por):''} · ${n0(r.pecas||0)} pç${r.pallets?' · '+n0(r.pallets)+' pallets':''}</span>${bVer(r)}${site?`<button type="button" class="bt bt-red vx-bt" data-romvisto="${esc(r.id)}" ${M.vxOcupado?'disabled':''}>Visto</button>`:''}</div>${det(r)}</section>`).join('');
-  if(!novos.length&&ult)h+=`<p class="small muted vx-rom-ult">Último romaneio de coleta: nº ${esc(ult.numero)}, de ${hora(ult.finalizado_em)} · visto ${hora(ult.visto_em)}${ult.visto_por?' por '+esc(ult.visto_por):''} ${bVer(ult)}</p>${det(ult)}`;
+/* PCP › Romaneios (pedido do Chai, 04/12/2026): aba própria ao lado de Protheus, com todos os romaneios de coleta.
+   Em Ordens fica só um aviso de romaneio novo, que leva para esta aba. */
+const romLista=()=>Object.values(M.vxRom||{}).sort((a,b)=>String(b.finalizado_em||'').localeCompare(String(a.finalizado_em||'')));
+function telaRomaneios(site){
+  const R=romLista(),ab=ui('vx_rom','');
+  if(!R.length)return esperando('Nenhum romaneio de coleta recebido da Vaeso ainda.');
+  const novos=R.filter(r=>!r.visto_em).length;
+  let h=`<div class="cards3">${cardK('Romaneios',n0(R.length),'recebidos da Vaeso','ord')}${cardK('Novos',n0(novos),'sem visto','alerta')}${cardK('Peças',n0(R.reduce((s,r)=>s+(+r.pecas||0),0)),'em todos os romaneios','pcs')}</div>`;
+  h+=`<section class="nfa-painel"><div class="scroll"><table class="compacto fit vx-romtab"><thead><tr><th>Nº</th><th>Finalizado em</th><th>Por</th><th class="num">Pallets</th><th class="num">Peças</th><th>Situação</th><th></th></tr></thead><tbody>${R.map(r=>{const id=String(r.id),aberto=ab===id;
+    return `<tr${aberto?' class="vx-romab"':''}><td><b>${esc(r.numero)}</b></td><td>${hora(r.finalizado_em)}</td><td>${esc(r.finalizado_por||'–')}</td><td class="num">${r.pallets!=null&&r.pallets!==''?n0(r.pallets):'–'}</td><td class="num">${n0(r.pecas||0)}</td><td>${r.visto_em?`<span class="pill p-done">Visto</span> <span class="small muted">${hora(r.visto_em)}${r.visto_por?' · '+esc(r.visto_por):''}</span>`:'<span class="pill p-stop">Novo</span>'}</td><td class="vx-romac"><button type="button" class="lnk" data-uiset="vx_rom" data-v="${aberto?'':esc(id)}" aria-expanded="${aberto}">${aberto?'Ocultar itens':'Ver itens'}</button>${!r.visto_em&&site?` <button type="button" class="bt bt-red vx-bt" data-romvisto="${esc(id)}" ${M.vxOcupado?'disabled':''}>Visto</button>`:''}</td></tr>${aberto?`<tr class="vx-romdet"><td colspan="7">${romItens(r)}</td></tr>`:''}`}).join('')}</tbody></table></div></section>`;
+  if(!site)h+=`<p class="small muted">Dar o romaneio como visto só pelo site do PKS.</p>`;
   return h}
+function avisoRomaneios(){const n=romLista().filter(r=>!r.visto_em).length;if(!n)return '';
+  return `<p class="vx-rom-aviso"><span class="pill p-stop">Novo</span> ${n===1?'1 romaneio de coleta novo':n+' romaneios de coleta novos'} <button type="button" class="lnk" data-uiset="vx_tela" data-v="romaneios">Ver em Romaneios</button></p>`}
 async function romVisto(id){
   if(!window.pksFuncao){toast('Dar o romaneio como visto só pelo site do PKS.');return}if(M.vxOcupado)return;
   M.vxOcupado=true;rerender();
@@ -1088,8 +1094,9 @@ document.addEventListener('focusout',e=>{if(e.target.matches?.('[data-vxopin]'))
 function renderPcpVaeso(){
   const box=$('v-pcpvaeso');
   if(!M.vxPronto){box.innerHTML=esperando('Carregando as ordens de produção da Vaeso…');return}
-  const tela=ui('vx_tela','ordens'),navTela=`<nav class="nfa-tabs vx-telas" aria-label="Telas do PCP">${[['ordens','Ordens'],['produzidos','Produzidos'],['protheus','Protheus']].map(([k,l])=>`<button data-uiset="vx_tela" data-v="${k}" aria-pressed="${tela===k}">${l}</button>`).join('')}</nav>`;
+  const tela=ui('vx_tela','ordens'),navTela=`<nav class="nfa-tabs vx-telas" aria-label="Telas do PCP">${[['ordens','Ordens'],['produzidos','Produzidos'],['protheus','Protheus'],['romaneios','Romaneios']].map(([k,l])=>{const nv=k==='romaneios'?romLista().filter(r=>!r.visto_em).length:0;return `<button data-uiset="vx_tela" data-v="${k}" aria-pressed="${tela===k}">${l}${nv?` <span class="vx-romn" title="Romaneios novos">${nv}</span>`:''}</button>`}).join('')}</nav>`;
   if(tela==='protheus'){renderProtheus(box,navTela);return}
+  if(tela==='romaneios'){box.innerHTML=navTela+telaRomaneios(!!window.pksFuncao);return}
   /* PCP › Produzidos (pedido do Chai, 02/12/2026): o quadro dos últimos 7 dias saiu de Ordens e ganhou aba própria. */
   if(tela==='produzidos'){box.innerHTML=navTela+quadroProduzidos();return}
   const O=vxOrdens(),q=ui('b_vx',''),aba=ui('vx_aba','abertas'),aberto=ui('vx_open',()=>new Set()),ordAb=ui('vx_ord',()=>new Set()),site=!!window.pksFuncao;
@@ -1100,7 +1107,7 @@ function renderPcpVaeso(){
   const lista=(aba==='abertas'?abertas:fin).filter(casaO),meta=M.vxMeta||{},itAb=abertas.flatMap(o=>o.itens).filter(r=>!vxManual(r));
   const kpi=(t,v,s,i)=>cardK(t,v,s,i);
   const quando=meta.ultimoPuxar||meta.em?new Date(meta.ultimoPuxar||meta.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'–';
-  let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p>${quadroRomaneios(site)}<div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens','ord')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada','alerta')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'','pecas')}</div>
+  let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p>${avisoRomaneios()}<div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens','ord')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada','alerta')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'','pecas')}</div>
   <nav class="nfa-tabs vx-abas" aria-label="Situação das ordens">${[['abertas','Em aberto',abertas.length],['finalizadas','Finalizadas',fin.length]].map(([k,l,n])=>`<button data-uiset="vx_aba" data-v="${k}" aria-pressed="${aba===k}">${l} <span class="small">${n}</span></button>`).join('')}</nav>
   <div class="tools filtros">${buscaUI('vx','OC, OP da PKS, SKU ou descrição')}${site&&podeVer('pcpvaeso')?`<label class="bt vx-imp" title="Planilha do Protheus com Numero da OP, Produto e Observacao (OC nnn)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 5h14"/></svg>Importar OPs do Protheus<input type="file" accept=".xlsx,.csv,.txt" data-vximp hidden></label>`:''}</div>`;
   if(!site)h+=`<p class="small muted">A confirmação do produzido é feita no site do PKS (pks-gestao.github.io). Aqui a lista é só para consulta.</p>`;
