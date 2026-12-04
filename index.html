@@ -706,7 +706,7 @@ body{background:var(--bg)}
 .cm-bt:hover{background:var(--red-bg,#fbe9ea)}.cm-bt[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
 .cm-bt:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .cm-bt--inj{background:#26282c;border-color:#26282c;color:#fff;font-weight:700}.cm-bt--inj:hover,.cm-bt--inj[aria-expanded="true"]{background:var(--red);border-color:var(--red)}
-.cm-bt--zoom{width:38px;padding:0;font-size:19px;line-height:1}.cm-gal{display:inline-flex;gap:0;border-radius:999px;box-shadow:0 1px 2px rgba(16,24,40,.08)}.cm-gal .cm-bt{border-radius:0;box-shadow:none;margin-left:-1px}.cm-gal .cm-bt:first-child{border-radius:999px 0 0 999px;margin-left:0}.cm-gal .cm-bt:last-child{border-radius:0 999px 999px 0}
+.cm-bt--zoom{width:38px;padding:0;font-size:19px;line-height:1}.prg-ed{width:72px;text-align:right;font:inherit;font-size:13px;padding:3px 6px;border:1px solid #e3c9cb;border-radius:6px;background:#fff;color:var(--ink)}.prg-ed:hover{border-color:var(--red)}.prg-ed:focus{outline:2px solid var(--red);outline-offset:0;border-color:var(--red)}.prg-modal-nota{margin:10px 0 0}:root[data-theme="dark"] .prg-ed{background:#2a2b2f;border-color:#555}.eh-tab td,.eh-tab th{vertical-align:middle}.eh-tab .nowrap{white-space:nowrap}.cm-gal{display:inline-flex;gap:0;border-radius:999px;box-shadow:0 1px 2px rgba(16,24,40,.08)}.cm-gal .cm-bt{border-radius:0;box-shadow:none;margin-left:-1px}.cm-gal .cm-bt:first-child{border-radius:999px 0 0 999px;margin-left:0}.cm-gal .cm-bt:last-child{border-radius:0 999px 999px 0}
 .cm-teclas{position:absolute;left:12px;bottom:12px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 10px}.cm-teclas[hidden]{display:none}
 .cm-inj-lista{position:absolute;left:12px;top:60px;width:min(300px,calc(100% - 24px));max-height:calc(100% - 120px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 6px 20px rgba(16,24,40,.12)}.cm-inj-lista[hidden]{display:none}
 .cm-inj-lista button{display:grid;gap:2px;width:100%;text-align:left;border:0;background:transparent;padding:8px 12px;border-radius:10px;cursor:pointer;font:inherit;color:inherit}
@@ -997,6 +997,7 @@ body{background:var(--bg)}
   <section id="v-dre" class="section" hidden></section>
   <section id="v-estoque" class="section" hidden></section>
   <section id="v-estmov" class="section" hidden></section>
+  <section id="v-estrhist" class="section" hidden></section>
   <section id="v-pcpvaeso" class="section" hidden></section>
   <section id="v-pcpprog" class="section" hidden></section>
   <section id="v-pcpmapa" class="section" hidden></section>
@@ -1110,7 +1111,7 @@ const IC={home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
   contabilidade:'<path d="M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z"/><path d="M6 19a2 2 0 0 1 2-2h11M10 8h6M10 12h4"/>'};
 const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Classificação'],['forn','Fornecedores'],['cfop','CFOP'],['-','Clientes e produtos'],['clientes','Clientes'],['produtos','Produtos']]],
   ['entradas','Entradas',[['-','Lançador de NF'],['notas','Notas para lançar'],['entrada','Entrada de Notas'],['lancadas','Lançadas'],['padrao','Padrão de lançamento'],['-','Análise'],['nfe','NF-e'],['custonf','Custo NF entrada']]],
-  ['estruturas','Estruturas',[['estrutura','Estrutura do produto'],['formacao','Formação de preço'],['roteiro','Roteiro']]],
+  ['estruturas','Estruturas',[['estrutura','Estrutura do produto'],['formacao','Formação de preço'],['roteiro','Roteiro'],['estrhist','Movimentações']]],
   ['estoque','Estoque',[['estoque','Estoque'],['estmov','Movimentações']]],
   ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso'],['pcpprog','Programação'],['pcpmapa','MAPA PKS']]],
   ['comercial','Comercial',[['orcamentos','Orçamentos'],['orcaudit','Auditoria']]],
@@ -1172,7 +1173,7 @@ $('buscaSis').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
    Isso só esconde telas: quem tem o link do artifact consegue ler os dados publicados. */
 const SETORES=['Financeiro','PCP/Compras','Diretoria','Logística'];
 S.acesso={pronto:false,adm:false,reg:null};S.usuarios=[];S.cfgHits=[];
-function podeVer(t){const A=S.acesso;if(!A.pronto)return false;if(A.adm)return true;if(t==='config')return false;/* Movimentações segue a permissão de Estoque; Tabela de preços, a da Formação de preço */return !!(A.reg&&(A.reg.abas||[]).includes(t==='estmov'?'estoque':t==='tabpreco'?'fpvenda':t))}
+function podeVer(t){const A=S.acesso;if(!A.pronto)return false;if(A.adm)return true;if(t==='config')return false;/* Movimentações segue a permissão de Estoque; Tabela de preços, a da Formação de preço *//* Movimentações das Estruturas: quem vê a Estrutura do produto ou a Programação */if(t==='estrhist')return !!(A.reg&&(A.reg.abas||[]).some(a=>a==='estrutura'||a==='pcpprog'));return !!(A.reg&&(A.reg.abas||[]).includes(t==='estmov'?'estoque':t==='tabpreco'?'fpvenda':t))}
 function mostraBloqueio(){for(const k of ABAS)$('v-'+k).hidden=true;const b=$('v-bloqueio');b.hidden=false;
   b.innerHTML=S.acesso.pronto?'<div class="empty"><b>Seu acesso ainda não foi liberado.</b><br>Peça ao administrador do Sistema PKS para liberar as telas do seu setor.</div>':'<div class="empty">Verificando o seu acesso…</div>';
   $('olhoMod').textContent='Sistema PKS';$('tituloMod').textContent='Acesso';$('subMod').hidden=true;$('trilha').innerHTML='Sistema PKS';desenhaMenu('home')}
@@ -1196,7 +1197,7 @@ function perfilUI(){if(!S.perfil)return;const n=S.nome||S.perfil;$('perfilNome')
    No site, "Enviar convite" chama a função pks-convite: a pessoa recebe um link, abre o site e cria a senha. */
 /* Permissões que não são telas do menu, mas se marcam no setor como se fossem (02/12/2026): pcpetiq = botão Liberar etiquetas do PCP. */
 const PERM_EXTRA={pcp:[['pcpetiq','Liberar etiquetas']]};
-const GRUPOS_ABAS=()=>MODS.filter(m=>m[0]!=='config').map(([k,l,a])=>[l,[...a.filter(x=>x[0]!=='-'&&x[0]!=='estmov'&&x[0]!=='tabpreco'),...(PERM_EXTRA[k]||[])]]);
+const GRUPOS_ABAS=()=>MODS.filter(m=>m[0]!=='config').map(([k,l,a])=>[l,[...a.filter(x=>x[0]!=='-'&&x[0]!=='estmov'&&x[0]!=='tabpreco'&&x[0]!=='estrhist'),...(PERM_EXTRA[k]||[])]]);
 function setoresAtuais(){
   if(S.setores)return S.setores;
   const nomes=[...new Set([...SETORES,...S.usuarios.map(x=>x.setor).filter(Boolean)])];
@@ -1265,7 +1266,7 @@ document.addEventListener('click',async e=>{const t=e.target;
   if(t.closest('[data-setornovo]')){const n=($('cfgSetorNovo')?.value||'').trim();if(!n){$('cfgSetorNovo')?.focus();return}
     if(setoresAtuais().some(x=>x.nome.toLowerCase()===n.toLowerCase())){toast('Esse setor já existe.');return}await salvaSetores([...setoresAtuais(),{nome:n,abas:[]}],`Setor ${n} criado.`);renderConfig();return}
   const sr=t.closest('[data-setorrem]');if(sr){const n=sr.dataset.setorrem;if(!confirm(`Remover o setor ${n}?`))return;await salvaSetores(setoresAtuais().filter(x=>x.nome!==n),'Setor removido.');renderConfig();return}
-  const stu=t.closest('[data-setortudo]');if(stu){await aplicaSetor(stu.dataset.setortudo,[...ABAS.filter(a=>a!=='config'&&a!=='estmov'&&a!=='tabpreco'),...Object.values(PERM_EXTRA).flat().map(x=>x[0])]);return}});
+  const stu=t.closest('[data-setortudo]');if(stu){await aplicaSetor(stu.dataset.setortudo,[...ABAS.filter(a=>a!=='config'&&a!=='estmov'&&a!=='tabpreco'&&a!=='estrhist'),...Object.values(PERM_EXTRA).flat().map(x=>x[0])]);return}});
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.dataset.usetor){const st=t.value,x=S.usuarios.find(u=>u.id===t.dataset.usetor);await salvaUsuario(t.dataset.usetor,x?.admin?{setor:st}:{setor:st,abas:st?abasDoSetor(st):[]});return}
   if(t.dataset.unome){await salvaNome(t.dataset.unome,t.value);return}
@@ -1730,6 +1731,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=30ba4ec5b3"></script>
+<script src="modulos.js?v=5af0e2be35"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>

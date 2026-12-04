@@ -16,7 +16,7 @@ function ui(k,def){if(!(k in M.ui))M.ui[k]=typeof def==='function'?def():def;ret
 
 async function carregar(nome){
   if(M.dados[nome])return M.dados[nome];
-  if(!M.carregando[nome])M.carregando[nome]=fetch('dados/'+nome+'.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{M.dados[nome]=j;return j});
+  if(!M.carregando[nome])M.carregando[nome]=fetch('dados/'+nome+'.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{M.dados[nome]=j;if(nome==='estruturas'||nome==='roteiro')estrAplica();return j});
   return M.carregando[nome];
 }
 const linhasDe=j=>j.linhas.map(r=>Object.fromEntries(j.colunas.map((c,i)=>[c,r[i]])));
@@ -1275,7 +1275,19 @@ function clientesPorProduto(){
   M._cliProd=m;return m;
 }
 const listaClientesEst=()=>[...new Set(Object.values(M.dados.estruturas.produtos).flatMap(p=>p.clientes||[]))].sort(COLL.compare);
-function rotLinhas(){const j=M.dados.roteiro;if(!j)return null;if(!M.rot)M.rot=linhasDe(j).map(r=>({...r,pecasHora:r['Tempo Padrao']?r['Lote Padrao']/r['Tempo Padrao']:null}));return M.rot}
+function rotLinhas(){const j=M.dados.roteiro;if(!j)return null;if(!M.rot){const P=M.estrProc||{};M.rot=linhasDe(j).map(r=>{const o={...r,pecasHora:r['Tempo Padrao']?r['Lote Padrao']/r['Tempo Padrao']:null};
+  const v=P[String(r.Produto)];if(v&&/INJE/i.test(r.Descricao||'')&&(+v.cav>0||+v.ciclo>0)){const c0=+r.CAVIDADES,t0=+r.CICLO,cav=+v.cav>0?+v.cav:c0,ci=+v.ciclo>0?+v.ciclo:t0;
+    o.CAVIDADES=cav;o.CICLO=ci;o.pecasHora=o.pecasHora&&c0>0&&t0>0?o.pecasHora*(cav/c0)*(t0/ci):(cav>0&&ci>0?cav*3600/ci:o.pecasHora);o.alterado=true}
+  return o})}return M.rot}
+/* Peso, cavidades e ciclo alterados no "ver cálculo" da Programação (pedido do Chai, 04/12/2026): valem sobre a estrutura e o roteiro
+   publicados em todas as telas (Estrutura do produto, Roteiro, Formação de preço, MC, Programação).
+   estr_peso/<pai>|<componente> {q: kg por unidade do pai, sem perda, em, por}; estr_proc/<peça> {cav, ciclo, em, por};
+   histórico em estr_mov (Estruturas › Movimentações). */
+function estrAplica(){const E=M.dados.estruturas;
+  if(E){const O=M._arvOrig=M._arvOrig||{},ach=k=>{const [pai,comp]=k.split('|');return (E.arvore[pai]||[]).find(a=>String(a[0])===comp)};
+    for(const [k,q] of Object.entries(O)){const e=ach(k);if(e)e[1]=q}
+    for(const [k,o] of Object.entries(M.estrPeso||{})){const e=ach(k);if(e&&+o.q>0){if(!(k in O))O[k]=e[1];e[1]=+o.q}}}
+  M.rot=null;M._prg={}}
 function renderRoteiro(){
   const box=$('v-roteiro');const R=rotLinhas();
   if(!R||!M.dados.estruturas){box.innerHTML=esperando('Carregando o roteiro…');Promise.all([carregar('roteiro'),carregar('estruturas')]).then(renderRoteiro).catch(()=>box.innerHTML=esperando('Não foi possível carregar o roteiro.'));return}
@@ -1476,7 +1488,7 @@ function prgCalc(cod){M._prg=M._prg||{};if(M._prg[cod])return M._prg[cod];
   /* cada MP fica com a peça que a usa diretamente (a sobretampa dentro do conjunto da tampa tem a dela), com a perda */
   const anda=(c,mult,vis)=>{for(const [x,q,pr] of E.arvore[c]||[]){const qq=q*(1+(pr||0)/100)*mult;
     if(E.arvore[x]&&!vis.has(x)){const nv=new Set(vis);nv.add(x);anda(x,qq,nv)}
-    else{const mp=mpOv[c+'>'+x]||x;if(prgEhMp({mp,c:x}))mps.push({item:descDe(c),peca:c,cod:mp,desc:descDe(mp),kg:qq})}}};
+    else{const mp=mpOv[c+'>'+x]||x;if(prgEhMp({mp,c:x}))mps.push({item:descDe(c),peca:c,cod:mp,desc:descDe(mp),kg:qq,pai:c,comp:x,fat:q>0?qq/q:0})}}};
   anda(cod,1,new Set([cod]));
   const inj=formacao(cod,false).inj.filter(r=>r.injeta).map(r=>({peca:r.peca,desc:r.desc,mult:r.mult,molde:r.molde||'',inj:procDe(r.peca)?.inj||'',cav:r.cav,ciclo:r.ciclo,ph:r.ph,h:r.h}));
   return M._prg[cod]={mps,inj,pcsCx:f.pcsCx,pcsPallet:f.pcsPallet,hPc:inj.reduce((a,r)=>a+r.h,0)}}
@@ -1541,12 +1553,16 @@ function prgModal(p,qq){const c=prgCalc(p.cod),qn=qq||1,f2=v=>v==null?'—':num(
   const pecas=[];const pz=k=>{let o=pecas.find(x=>x.peca===k);if(!o){o={peca:k,mps:[],inj:c.inj.find(r=>String(r.peca)===String(k))||null};pecas.push(o)}return o};
   for(const m of c.mps)if(!ehMaster(m))pz(m.peca).mps.push(m);
   for(const r of c.inj)pz(r.peca);
-  const mast=new Map();for(const m of c.mps)if(ehMaster(m)){const o=mast.get(m.cod)||{...m,kg:0};o.kg+=m.kg;mast.set(m.cod,o)}
+  const mast=new Map();for(const m of c.mps)if(ehMaster(m)){const o=mast.get(m.cod)||{...m,kg:0,n:0};o.kg+=m.kg;o.n++;mast.set(m.cod,o)}
+  /* peso, cavidades e ciclo editáveis: gravam no cadastro (estr_peso, estr_proc) e no histórico (estr_mov) */
+  const ed=(tipo,v,attrs,rot,casas)=>`<input class="prg-ed" data-prged="${tipo}" ${attrs} data-antes="${v==null?'':v}" value="${v==null?'':num(v,casas)}" inputmode="decimal" autocomplete="off" aria-label="${esc(rot)}">`;
   const linhas=[];let tot=0,totH=0;
   const lin=(comp,m,inj,primeira)=>{const g=m?m.kg*1000:null,cons=m?m.kg*qn:null,rk=m?kgV(m.cod):null,cu=cons!=null&&rk!=null?cons*rk:null;if(cu)tot+=cu;
     const hh=inj&&primeira?inj.h*qn:null;if(hh)totH+=hh;
-    linhas.push(`<tr><td>${esc(comp)}</td><td>${m?esc(prgTipo(m.cod)):'—'}</td><td class="num">${f2(g)}</td><td class="num">${f2(cons)}</td><td class="num">${rk==null?'—':num(rk)}</td><td class="num">${RS(cu)}</td>
-      <td class="num">${inj&&primeira&&inj.cav!=null&&inj.cav!==''?n0(inj.cav):'—'}</td><td class="num">${inj&&primeira&&inj.ciclo!=null&&inj.ciclo!==''?n1(inj.ciclo):'—'}</td><td class="num">${inj&&primeira&&inj.ph?n0(inj.ph):'—'}</td><td class="num">${hh!=null?n1(hh):'—'}</td></tr>`)};
+    const gEd=m&&m.fat>0&&!(m.n>1)?ed('peso',g==null?null:Math.round(g*100)/100,`data-pai="${esc(m.pai)}" data-comp="${esc(m.comp)}" data-fat="${m.fat}" data-peca="${esc(comp)}"`,'Peso em gramas de '+descDe(m.cod)+' em '+comp,2):f2(g);
+    const pEd=(k,rot)=>inj&&primeira?ed(k,inj[k]!=null&&inj[k]!==''?+inj[k]:null,`data-peca="${esc(inj.peca)}"`,rot+' de '+comp,k==='cav'?0:2):'—';
+    linhas.push(`<tr><td>${esc(comp)}</td><td>${m?esc(prgTipo(m.cod)):'—'}</td><td class="num">${gEd}</td><td class="num">${f2(cons)}</td><td class="num">${rk==null?'—':num(rk)}</td><td class="num">${RS(cu)}</td>
+      <td class="num">${pEd('cav','Cavidades')}</td><td class="num">${pEd('ciclo','Ciclo em segundos')}</td><td class="num">${inj&&primeira&&inj.ph?n0(inj.ph):'—'}</td><td class="num">${hh!=null?n1(hh):'—'}</td></tr>`)};
   for(const o of pecas){const nome=String(o.peca)===String(p.cod)?descDe(p.cod):descDe(o.peca);
     if(!o.mps.length)lin(nome,null,o.inj,true);else o.mps.forEach((m,i)=>lin(nome,m,o.inj,i===0))}
   for(const m of mast.values())lin('Master',m,null,false);
@@ -1556,7 +1572,46 @@ function prgModal(p,qq){const c=prgCalc(p.cod),qn=qq||1,f2=v=>v==null?'—':num(
     <h2 id="prgModalT">Cálculo — ${esc(p.cod)} (${esc(p.desc)})</h2>
     <p class="prg-modal-res">Quantidade programada: <b>${n0(qq)}</b> · Sugerida (caixas completas): <b>${sug!=null?n0(sug):'—'}</b> · % Pallet: <b>${c.pcsPallet?n1(qq/c.pcsPallet*100):'—'}</b>${qq?'':' <span class="muted">· valores para 1 peça</span>'}</p>
     ${linhas.length?`<div class="prg-modal-tab"><table><thead><tr><th>Componente</th><th>MP</th><th class="num">Peso (g)</th><th class="num">Consumo (kg)</th><th class="num">R$/kg</th><th class="num">Custo</th><th class="num">Cavidades</th><th class="num">Ciclo (s)</th><th class="num">Peças/h</th><th class="num">Horas</th></tr></thead><tbody>${linhas.join('')}<tr class="prg-modal-tot"><td>Total</td><td></td><td></td><td></td><td></td><td class="num">R$ ${brl(tot)}</td><td></td><td></td><td></td><td class="num">${n1(totH)}</td></tr></tbody></table></div>`:'<p class="muted">A estrutura não tem matéria-prima nem roteiro de injeção.</p>'}
-    ${!c.pcsCx?'<p class="small muted">Sem peças por caixa na estrutura ou na Formação de preço.</p>':''}</div></div>`}
+    ${!c.pcsCx?'<p class="small muted">Sem peças por caixa na estrutura ou na Formação de preço.</p>':''}
+    ${linhas.length?'<p class="small muted prg-modal-nota">Peso, cavidades e ciclo alterados aqui mudam o cadastro (Estruturas) e ficam em Estruturas › Movimentações.</p>':''}</div></div>`}
+const prgDec=s=>{let t=String(s??'').trim().replace(/\s/g,'');if(!t)return NaN;if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return +t};
+async function prgEdita(t){const tipo=t.dataset.prged,v=prgDec(t.value),antes=t.dataset.antes===''?null:+t.dataset.antes;
+  if(!(isFinite(v)&&v>0)){toast('Valor inválido: use um número maior que zero.');t.value=antes==null?'':num(antes);return}
+  if(antes!=null&&Math.abs(v-antes)<1e-9)return;
+  const em=new Date().toISOString(),por=S.nome||S.perfil||'',prod=ui('prg_ab','');let doc,id,mov;
+  if(tipo==='peso'){const k=t.dataset.pai+'|'+t.dataset.comp,q=v/1000/(+t.dataset.fat||1);
+    M.estrPeso={...(M.estrPeso||{}),[k]:{q,em,por}};doc='estr_peso';id=k;
+    mov={campo:'Peso (g)',peca:t.dataset.pai,pecaDesc:descDe(t.dataset.pai),comp:t.dataset.comp,compDesc:descDe(t.dataset.comp)}}
+  else{const pc=t.dataset.peca,o={...((M.estrProc||{})[pc]||{}),[tipo]:v,em,por};M.estrProc={...(M.estrProc||{}),[pc]:o};doc='estr_proc';id=pc;
+    mov={campo:tipo==='cav'?'Cavidades':'Ciclo (s)',peca:pc,pecaDesc:descDe(pc),comp:'',compDesc:''}}
+  mov={...mov,antes,depois:v,produto:prod,produtoDesc:prod?descDe(prod):'',origem:'Programação › ver cálculo',em,por};
+  const mid=em.replace(/\D/g,'')+'-'+Math.random().toString(36).slice(2,7);M.estrMov={...(M.estrMov||{}),[mid]:mov};
+  estrAplica();rerender();
+  if(!S.db){toast('Sem conexão com a base. A alteração não foi salva.');return}
+  try{await S.db.doc(doc+'/'+id).set(doc==='estr_peso'?M.estrPeso[id]:M.estrProc[id]);await S.db.doc('estr_mov/'+mid).set(mov);toast(mov.campo+' alterado. Cadastro e histórico atualizados.')}
+  catch{toast('Não foi possível gravar a alteração. Tente de novo.')}}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.prged)prgEdita(t)});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.dataset?.prged){e.preventDefault();t.blur()}});
+/* ---------- Estruturas › Movimentações: quem mudou peso, cavidades e ciclo, quando, de quanto para quanto ---------- */
+function estrHistLinhas(){const q=ui('b_eh',''),campo=ui('eh_campo','todos');
+  return Object.entries(M.estrMov||{}).map(([id,o])=>({id,...o})).filter(o=>(campo==='todos'||o.campo===campo)&&casa(`${o.peca} ${o.pecaDesc} ${o.comp} ${o.compDesc} ${o.por} ${o.produto} ${o.produtoDesc}`,q)).sort((a,b)=>String(b.em).localeCompare(String(a.em)))}
+const ehData=v=>{const d=new Date(v);return isNaN(d)?'':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})};
+function renderEstrHist(){const box=$('v-estrhist');
+  if(!M.estrMovPronto){box.innerHTML=esperando('Carregando as movimentações…');return}
+  const todos=Object.values(M.estrMov||{}),L=estrHistLinhas(),ult=todos.map(o=>o.em).sort().pop();
+  let h=`<div class="cards3">${cardK('Alterações',n0(todos.length),'peso, cavidades e ciclo','ord')}${cardK('Peças alteradas',n0(new Set(todos.map(o=>o.peca)).size),'na estrutura e no roteiro','pecas')}${cardK('Última alteração',ult?ehData(ult).slice(0,10):'–',ult?'por '+esc((todos.find(o=>o.em===ult)||{}).por||''):'nenhuma ainda','ok')}</div>
+  <div class="tools filtros">${selUI('eh_campo',[['todos','Todos'],['Peso (g)','Peso (g)'],['Cavidades','Cavidades'],['Ciclo (s)','Ciclo (s)']],'Campo')}${buscaUI('eh','Peça, componente, produto ou usuário')}<button type="button" class="bt" data-ehcsv ${L.length?'':'disabled'}>Baixar Excel</button></div>`;
+  if(!L.length)return box.innerHTML=h+esperando(todos.length?'Nenhuma movimentação com esse filtro.':'Nenhuma alteração ainda. Peso, cavidades e ciclo se alteram no "ver cálculo" da PCP › Programação.');
+  const v=(x,c)=>x==null||x===''?'–':num(x,c==='Cavidades'?0:2);
+  h+=`<section class="nfa-painel"><div class="scroll"><table class="eh-tab"><thead><tr><th>Data e hora</th><th>Usuário</th><th>Campo</th><th>Peça</th><th>Componente</th><th class="num">Antes</th><th class="num">Depois</th><th>Produto na programação</th><th>Origem</th></tr></thead><tbody>${L.map(o=>`<tr>
+    <td class="nowrap">${ehData(o.em)}</td><td>${esc(o.por||'–')}</td><td><span class="pill p-info">${esc(o.campo)}</span></td>
+    <td><span class="mono">${esc(o.peca)}</span> <span class="small muted">${esc(o.pecaDesc||'')}</span></td><td>${o.comp?`<span class="mono">${esc(o.comp)}</span> <span class="small muted">${esc(o.compDesc||'')}</span>`:'<span class="muted">–</span>'}</td>
+    <td class="num">${v(o.antes,o.campo)}</td><td class="num"><b>${v(o.depois,o.campo)}</b></td><td>${o.produto?`<span class="mono">${esc(o.produto)}</span>`:'–'}</td><td class="small">${esc(o.origem||'')}</td></tr>`).join('')}</tbody></table></div></section>`;
+  box.innerHTML=h}
+document.addEventListener('click',e=>{if(!e.target.closest?.('[data-ehcsv]'))return;
+  const L=[['Data e hora','Usuário','Campo','Peça','Descrição da peça','Componente','Descrição do componente','Antes','Depois','Produto na programação','Origem'].map(prgCsvV).join(';')];
+  for(const o of estrHistLinhas())L.push([ehData(o.em),o.por||'',o.campo,o.peca,o.pecaDesc||'',o.comp||'',o.compDesc||'',o.antes??'',o.depois??'',o.produto||'',o.origem||''].map(prgCsvV).join(';'));
+  baixaCsv('movimentacoes-estruturas.csv','\ufeff'+L.join('\r\n'))});
 const prgVazio={itens:[],mp:[],inj:[],linhas:[],kg:0,h:0};
 function prgTabelasNec(N,editTipo){
   const porT={};for(const m of N.mp)porT[m.tipo]=(porT[m.tipo]||0)+m.kg;
@@ -1660,7 +1715,7 @@ document.addEventListener('click',e=>{const t=e.target.closest?.('[data-mapa],[d
   if(a==='lista'){M.mapaListaAb=!M.mapaListaAb;mapaLista()}else if(a==='geral'||a==='reuniao'){m.vista(a);mapaGal()}else if(a==='mais')m.zoom(0.7);else if(a==='menos')m.zoom(1.4);
   else if(a==='fechar'){M.mapaSel=null;m.escolher(null);mapaLista();mapaFicha()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.mapaListaAb){M.mapaListaAb=false;mapaLista()}});
-const RENDER={tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,pcpmapa:renderPcpMapa,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
+const RENDER={tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,pcpmapa:renderPcpMapa,estrhist:renderEstrHist,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
 /* Telas em arquivo próprio (ex.: comercial.js) se registram aqui e usam os mesmos utilitários. */
 M.registrar=(t,f)=>{RENDER[t]=f;if(M.atual===t)f()};Object.assign(M,{cardK,KICO,brl,num,pct,COLL,esperando,baixaCsv,ui,hojeISO});
 M.atual=null;
@@ -1783,6 +1838,10 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.mb){M.ui['b
   S.db.collection('pcp_op').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxOpPks=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo()&&!M.vxOpEd)rerender()},()=>{});
   S.db.collection('pcp_linhas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxLin=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
   S.db.collection('pcp_prog').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.prgSalvas=o;if(M.atual==='pcpprog'&&!document.activeElement?.dataset?.prgq&&document.activeElement?.id!=='prg_nome')rerender()},()=>{});
+  const estrFoco=()=>document.activeElement?.dataset?.prged||document.activeElement?.dataset?.prgq;
+  S.db.collection('estr_peso').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.estrPeso=o;estrAplica();if(['estrutura','roteiro','formacao','fpvenda','mc','pcpprog'].includes(M.atual)&&!estrFoco())rerender()},()=>{});
+  S.db.collection('estr_proc').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.estrProc=o;estrAplica();if(['estrutura','roteiro','formacao','fpvenda','mc','pcpprog'].includes(M.atual)&&!estrFoco())rerender()},()=>{});
+  S.db.collection('estr_mov').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.estrMov=o;M.estrMovPronto=true;if(M.atual==='estrhist')rerender()},()=>{M.estrMovPronto=true;if(M.atual==='estrhist')rerender()});
   S.db.collection('pcp_mptipo').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.prgTipos=o;if(M.atual==='pcpprog'&&!document.activeElement?.dataset?.prgq&&document.activeElement?.id!=='prg_nome')rerender()},()=>{});
   S.db.collection('vaeso_rom').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxRom=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
   S.db.doc('meta/vaeso_sync').onSnapshot(s=>{M.vxMeta=s.exists?s.data():null;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
