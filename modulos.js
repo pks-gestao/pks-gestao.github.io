@@ -1673,7 +1673,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest?.('[data-pr
 /* ---------- PCP › MAPA PKS (pedido do Chai, 04/12/2026): a fábrica em 3D, cópia do Mapa PKS do Gestão Vaeso (mapa3d.js, three.js do jsDelivr).
    Sem a carga do orçamento da Vaeso. Clicar numa injetora abre a ficha com os moldes do roteiro da PKS na tonelagem dela.
    O 3D é montado uma vez por visita: rerender não refaz o palco; ao sair da tela o mapa é destruído (M.mostrar). */
-const MAPA_JS='mapa3d.js?v=4dedb57692';
+const MAPA_JS='mapa3d.js?v=34d3d05243';
 function mapaFicha(){const box=$('mapaFicha');if(!box)return;const id=M.mapaSel,q=(M.mapaMaqs||[]).find(m=>m.id===id);
   if(!q){box.hidden=true;box.innerHTML='';return}
   const ton=q.ton?q.ton+'T':'',R=(rotLinhas()||[]).filter(r=>/INJE/i.test(r.Descricao||'')&&ton&&injetora(r.Descricao)===ton);

@@ -162,7 +162,7 @@ export function criarMapa(palco, opcoes = {}) {
       if (a2 > ini) linha(ini, a2, fixo)
     })
   }
-  corredor(XE, ZN, 4.4, 44.2, [[8.25, 9.4, 1], [15.8, 17.7, 1], [24.2, 25.4, 1]])          // corredor da esquerda, até a abertura do moinho no fundo
+  corredor(XE, ZN, 4.4, 44.2, [[8.25, 9.4, 1], [15.8, 17.7, 1], [24.2, 25.4, 1], [3.0, 5.8, 0], [37.0, 39.8, 0]])          // corredor da esquerda, até a abertura do moinho no fundo
   corredor(4.3, 8.25, W - 0.9, 9.4)                                                  // entre a ferramentaria e a 1ª fileira
   corredor(4.3, 15.8, W - 0.9, 17.7)                                                 // entre 20/1 e 21/22
   corredor(4.3, 24.2, 16.4, 25.4)                                                    // entre 23/24 e 17/18
@@ -187,11 +187,18 @@ export function criarMapa(palco, opcoes = {}) {
     caixa(0.12, ALT_MO, 0.2, 0x8E9398, MO[0] - 0.06, ALT_MO / 2, ZN + 0.05); caixa(0.12, ALT_MO, 0.2, 0x8E9398, MO[1] + 0.06, ALT_MO / 2, ZN + 0.05); caixa(lm + 0.24, 0.12, 0.2, 0x8E9398, xm, ALT_MO + 0.06, ZN + 0.05)
   }
   const AB = [44.3, 47.1] // passagem aberta na parede da esquerda, junto do portão (sem porta, sempre aberta)
-  parede(AB[0] - ZN, XE, (ZN + AB[0]) / 2, Math.PI / 2); parede(L - AB[1], XE, (AB[1] + L) / 2, Math.PI / 2); parede(AB[1] - AB[0], XE, (AB[0] + AB[1]) / 2, Math.PI / 2, ALT - ALT_MO, (ALT + ALT_MO) / 2)
-  {
-    const zm = (AB[0] + AB[1]) / 2, la = AB[1] - AB[0]   // a passagem leva ao galpão do estoque (abaixo)
-    caixa(0.2, ALT_MO, 0.12, 0x8E9398, XE + 0.05, ALT_MO / 2, AB[0] - 0.06); caixa(0.2, ALT_MO, 0.12, 0x8E9398, XE + 0.05, ALT_MO / 2, AB[1] + 0.06); caixa(0.2, 0.12, la + 0.24, 0x8E9398, XE + 0.05, ALT_MO + 0.06, zm)
+  // passagens para o galpão do estoque (Chai, 04/12/2026): no fundo, no meio (frente da expedição) e junto dos portões
+  const PASS = [[3.0, 5.8], [37.0, 39.8], AB]
+  function paredeComum(x, rotY, dx) {
+    let z0 = ZN
+    for (const [a, b] of PASS) {
+      parede(a - z0, x, (z0 + a) / 2, rotY); parede(b - a, x, (a + b) / 2, rotY, ALT - ALT_MO, (ALT + ALT_MO) / 2)
+      caixa(0.2, ALT_MO, 0.12, 0x8E9398, x + dx, ALT_MO / 2, a - 0.06); caixa(0.2, ALT_MO, 0.12, 0x8E9398, x + dx, ALT_MO / 2, b + 0.06); caixa(0.2, 0.12, b - a + 0.24, 0x8E9398, x + dx, ALT_MO + 0.06, (a + b) / 2)
+      z0 = b
+    }
+    parede(L - z0, x, (z0 + L) / 2, rotY)
   }
+  paredeComum(XE, Math.PI / 2, 0.05)
   parede(L - ZN, W, (ZN + L) / 2, -Math.PI / 2)
   parede(W - LP, (LP + W) / 2, L, Math.PI); parede(LP - XE, (XE + LP) / 2, L, Math.PI, ALT - ALT_PORTAO, (ALT + ALT_PORTAO) / 2)
   // portão de correr de alumínio: duas folhas (uma passa atrás da outra), trilho em cima
@@ -583,7 +590,7 @@ export function criarMapa(palco, opcoes = {}) {
      À esquerda da fábrica e do mesmo tamanho; a parede comum é x = XE, com a passagem AB junto dos portões.
      Fundo: montagem. Porta-pallets na parede da esquerda, no meio e na parede da direita; aramados entre o do meio e o da direita.
      Frente à esquerda: prédio de dois andares (embaixo apoio da fábrica e banheiro; em cima escritório com banheiro no canto),
-     escada na lateral subindo para a frente. Frente à direita: expedição e o portão, perto da parede comum. */
+     escada junto da parede da frente. Três passagens para a fábrica: no fundo, no meio e junto dos portões. Frente à direita: expedição e o portão, perto da parede comum. */
   const XS = XE - (W - XE)
   const antesEst = new Set(cena.children)
   {
@@ -597,16 +604,18 @@ export function criarMapa(palco, opcoes = {}) {
     const XO = -9.6, ZO = 32.0, ZB = 43.5            // prédio: x de XS a XO, z de ZO a L; banheiro de baixo de ZB a L
     const ZM = 8.0, ZR = [8.8, 27.0]                  // montagem até ZM; porta-pallets e aramados de ZR[0] a ZR[1]
     const RK = { esq: [XS + 0.4, XS + 1.6], meio: [-11.55, -8.95], aram: [-5.35, -2.95], dir: [0.45, 1.6] }
-    const PT = [-5.4, -0.2], CZ = [27.6, 30.6], FA = [-4.2, -1.4]   // portão, corredor de cruzamento e corredor do portão
+    const PT = [-4.6, 0.4], CZ = [27.6, 30.6], FA = [-4.2, -1.4]   // portão, corredor de cruzamento e corredor do portão
 
     /* piso, corredores azuis e montagem */
     const chaoE = new THREE.Mesh(new THREE.PlaneGeometry(XE - XS, L - ZN), new THREE.MeshStandardMaterial({ map: tex(512, piso, (XE - XS) / 6, (L - ZN) / 6), roughness: 0.55 }))
     chaoE.rotation.x = -Math.PI / 2; chaoE.position.set((XS + XE) / 2, 0, (ZN + L) / 2); chaoE.receiveShadow = true; cena.add(chaoE)
     corredor(RK.esq[1], ZM, RK.meio[0], ZO - 0.2, [[CZ[0], CZ[1], 1]])
     corredor(RK.meio[1], ZM, RK.aram[0], CZ[1], [[CZ[0], CZ[1], 0], [CZ[0], CZ[1], 1]])
-    corredor(RK.aram[1], ZM, RK.dir[0], CZ[1], [[CZ[0], CZ[1], 0], [CZ[0], CZ[1], 1]])
+    corredor(RK.aram[1], PASS[0][0], RK.dir[0], CZ[1], [[CZ[0], CZ[1], 0], [CZ[0], CZ[1], 1], [PASS[0][0], PASS[0][1], 1]])
+    corredor(RK.dir[0], PASS[0][0], XE, PASS[0][1])                      // até a passagem do fundo
     corredor(RK.meio[0], CZ[0], RK.dir[0], CZ[1], [[RK.meio[1], RK.aram[0], 0], [RK.aram[1], RK.dir[0], 0], [FA[0], FA[1], 1]])
-    corredor(FA[0], CZ[1], FA[1], L, [[AB[0], AB[1], 1]])
+    corredor(FA[0], CZ[1], FA[1], L, [[PASS[1][0], PASS[1][1], 1], [AB[0], AB[1], 1]])
+    corredor(FA[1], PASS[1][0], XE, PASS[1][1])                           // até a passagem do meio
     corredor(FA[1], AB[0], XE, AB[1])                                     // do corredor do portão até a passagem para a fábrica
     pintura(XS, ZN, XE, ZM, 0xC3C7CA, 0.003)
 
@@ -616,8 +625,8 @@ export function criarMapa(palco, opcoes = {}) {
     parede(PT[0] - XS, (XS + PT[0]) / 2, L, Math.PI); parede(XE - PT[1], (PT[1] + XE) / 2, L, Math.PI)
     parede(PT[1] - PT[0], (PT[0] + PT[1]) / 2, L, Math.PI, ALT - ALT_PORTAO, (ALT + ALT_PORTAO) / 2)
     // parede comum vista do estoque, com a passagem aberta para a fábrica
-    parede(AB[0] - ZN, XE - 0.01, (ZN + AB[0]) / 2, -Math.PI / 2); parede(L - AB[1], XE - 0.01, (AB[1] + L) / 2, -Math.PI / 2)
-    parede(AB[1] - AB[0], XE - 0.01, (AB[0] + AB[1]) / 2, -Math.PI / 2, ALT - ALT_MO, (ALT + ALT_MO) / 2)
+    paredeComum(XE - 0.01, -Math.PI / 2, -0.06)
+    for (const [a, b] of PASS.slice(0, 2)) rotulo(['Passagem para a fábrica'], XE - 0.6, ALT_MO + 0.7, (a + b) / 2, 3.2)
     rotulo(['Passagem para a fábrica'], XE - 0.6, ALT_MO + 0.7, (AB[0] + AB[1]) / 2, 3.2)
     for (let z = ZN; z <= L + 0.1; z += 6) { const zp = Math.max(ZN + 0.18, Math.min(z, L - 0.18)); caixa(0.35, ALT, 0.35, C.cinza, XS + 0.18, ALT / 2, zp); caixa(0.35, ALT, 0.35, C.cinza, XE - 0.18, ALT / 2, zp) }
     for (let z = 3; z < 26; z += 6) placa(texJan, 2.6, 1.6, XS + 0.02, 6.6, z + 3, Math.PI / 2)
@@ -628,7 +637,7 @@ export function criarMapa(palco, opcoes = {}) {
       // portão aberto (fotos): as duas folhas correram para a esquerda, junto da parede
       placa(alu, folha, ALT_PORTAO - 0.2, PT[0] - folha / 2 + 0.2, (ALT_PORTAO - 0.2) / 2, L - 0.1, Math.PI)
       placa(alu, folha, ALT_PORTAO - 0.2, PT[0] - folha / 2 - 0.1, (ALT_PORTAO - 0.2) / 2, L - 0.22, Math.PI)
-      caixa(lp * 2 + 0.6, 0.18, 0.3, 0x9aa0a6, PT[0], ALT_PORTAO - 0.1, L - 0.16)
+      caixa(lp + folha + 0.6, 0.18, 0.3, 0x9aa0a6, (PT[0] - folha + PT[1]) / 2, ALT_PORTAO - 0.1, L - 0.16)
       const fora = new THREE.Mesh(new THREE.PlaneGeometry(lp + 3, 7), mat(0x9CA2A6, { roughness: 0.3 })); fora.rotation.x = -Math.PI / 2; fora.position.set((PT[0] + PT[1]) / 2, 0.001, L + 3.5); cena.add(fora)
       placa(texto(['SAÍDA'], { fundo: '#1E7A3C', borda: null, cor: '#FFFFFF', tam: 90 }), 0.95, 0.3, (PT[0] + PT[1]) / 2, ALT_PORTAO + 0.45, L - 0.05, Math.PI)
       rotulo(['Portão do estoque'], (PT[0] + PT[1]) / 2, ALT_PORTAO + 1.2, L - 0.6, 3.0)
@@ -691,14 +700,14 @@ export function criarMapa(palco, opcoes = {}) {
     /* montagem no fundo: bancadas com máquinas, estantes e sacos de material colorido */
     {
       const mesa = (x, z, w, d) => { bloco(w, 0.05, d, 0x8b8f93, x, 0.88, z); for (const a of [-1, 1]) for (const b of [-1, 1]) bloco(0.05, 0.86, 0.05, 0x5a5f64, x + a * (w / 2 - 0.05), 0.43, z + b * (d / 2 - 0.05)) }
-      for (const [x, z] of [[-15.2, 4.2], [-13.2, 4.2], [-15.2, 6.4]]) {
+      for (const [x, z] of [[-6.0, 3.9], [-4.1, 3.9], [-5.0, 6.1]]) {
         mesa(x, z, 1.6, 0.8)
         for (const a of [-1, 1]) for (const b of [-1, 1]) bloco(0.04, 1.4, 0.04, 0xB9BEC2, x + a * 0.7, 1.6, z + b * 0.32)   // quadro de alumínio
         bloco(1.45, 0.04, 0.68, 0xB9BEC2, x, 2.3, z); bloco(0.3, 0.5, 0.3, 0x3A3D42, x, 1.15, z); bloco(0.5, 0.2, 0.4, 0x1E1E1E, x - 0.4, 1.0, z)
         bloco(0.45, 0.06, 0.45, 0x2456A6, x, 0.5, z + 0.75); bloco(0.45, 0.45, 0.06, 0x2456A6, x, 0.8, z + 0.98)   // cadeira
       }
       // estantes laranja e azul na parede do fundo, com caixas e rolos
-      for (const [x0, x1] of [[-10.5, -6.5], [-6.3, -2.3]]) {
+      for (const [x0, x1] of [[-15.9, -12.0], [-11.8, -7.9]]) {
         const zc = ZN + 0.45, w = x1 - x0
         for (const x of [x0, x1]) bloco(0.07, 2.6, 0.07, AZ, x, 1.3, zc)
         for (const y of [0.4, 1.1, 1.8, 2.5]) { bloco(w, 0.06, 0.7, LJ, (x0 + x1) / 2, y, zc); for (let i = 0; i < Math.floor(w / 0.5); i++) if (r() > 0.25) { const hh = 0.25 + r() * 0.25; bloco(0.42, hh, 0.5, r() > 0.5 ? mCx : mat(0x9AA0A6), x0 + 0.3 + i * 0.5, y + 0.03 + hh / 2, zc) } }
@@ -706,26 +715,23 @@ export function criarMapa(palco, opcoes = {}) {
       // sacos de material colorido (rosa, amarelo, verde-água) em paletes
       const CORES_S = [0xE8B4B8, 0xF2E6A6, 0x7FCBC0, 0xB8C7E6, 0xE8B4B8]
       for (let i = 0; i < 5; i++) {
-        const x = -10.2 + i * 1.35, z = 6.6
+        const x = -15.3 + i * 1.35, z = 6.6
         bloco(1.2, 0.14, 1.0, 0x9C7A4C, x, 0.07, z)
         for (let k = 0; k < 4; k++) { const s = bloco(1.1, 0.2, 0.62, mat(CORES_S[(i + k) % CORES_S.length], { roughness: 0.75 }), x, 0.24 + k * 0.21, z + (k % 2 ? 0.18 : -0.18)); s.rotation.y = (r() - 0.5) * 0.15 }
       }
-      // divisa do canto de cima à direita (croqui): tela até 2,2 m
-      const tela = new THREE.Mesh(new THREE.PlaneGeometry(ZM - 1.2 - ZN, 2.2), matGrade); tela.rotation.y = Math.PI / 2; tela.position.set(-1.6, 1.1, (ZN + ZM - 1.2) / 2); cena.add(tela)
-      bloco(1.2, 2.0, 2.2, mCx, 0.6, 1.0, 3.6)
-      rotulo(['Montagem'], -9, 3.6, 5, 3.0)
+      rotulo(['Montagem'], -8.5, 3.6, 5, 3.0)
     }
 
     /* expedição na frente: paletes Vaeso com filme, pilhas de papelão, caixas PKS e a empilhadeira */
     {
-      for (const x of [-0.6, 0.75]) for (let z = 32.6; z < 41.5; z += 1.15) { bloco(1.2, 0.14, 1.0, 0x9C7A4C, x, 0.07, z); const h = 1.4 + Math.floor(r() * 3) * 0.2; bloco(1.16, h, 0.98, mVa, x, 0.14 + h / 2, z) }
+      for (const x of [-0.6, 0.75]) for (let z = 32.6; z < 41.5; z += 1.15) { if (z + 0.6 > PASS[1][0] && z - 0.6 < PASS[1][1]) continue; bloco(1.2, 0.14, 1.0, 0x9C7A4C, x, 0.07, z); const h = 1.4 + Math.floor(r() * 3) * 0.2; bloco(1.16, h, 0.98, mVa, x, 0.14 + h / 2, z) }
       for (const [x, z, h] of [[-7.6, 33.2, 2.2], [-6.2, 33.2, 1.8], [-4.9, 33.4, 2.4], [-7.6, 34.8, 1.6], [-6.2, 34.9, 2.3], [-4.9, 35.1, 2.0], [-7.6, 36.4, 2.5], [-6.0, 36.6, 1.4]]) {
         bloco(1.25, 0.14, 1.15, 0x9C7A4C, x, 0.07, z); bloco(1.25, h, 1.15, mPap, x, 0.14 + h / 2, z)
       }
       for (let i = 0; i < 14; i++) { const x = -7.9 + (i % 4) * 0.62 + (r() - 0.5) * 0.1, z = 38.6 + Math.floor(i / 4) * 0.5, y = (i % 3) * 0.42; const c = bloco(0.6, 0.4, 0.45, mCx, x, 0.2 + y, z); c.rotation.y = (r() - 0.5) * 0.3 }
       for (let i = 0; i < 10; i++) { const x = -7.9 + (i % 3) * 0.62, z = 43.2 + Math.floor(i / 3) * 0.5; for (let k = 0; k < 3; k++) bloco(0.6, 0.4, 0.45, mCx, x, 0.2 + k * 0.41, z) }
       // empilhadeira patolada (STILL): corpo laranja e cinza, mastro e garfos
-      const em = new THREE.Group(); em.position.set(-5.6, 0, 44.6); em.rotation.y = 0.2; cena.add(em)
+      const em = new THREE.Group(); em.position.set(-5.4, 0, 43.6); em.rotation.y = 0.2; cena.add(em)
       caixa(0.8, 0.95, 0.75, 0xE2621B, 0, 0.55, 0.45, em); caixa(0.82, 0.12, 0.77, 0x3A3D42, 0, 1.08, 0.45, em)
       caixa(0.86, 0.12, 0.25, 0x2B2B2B, 0, 0.06, 0.45, em)
       for (const x of [-0.3, 0.3]) caixa(0.08, 2.2, 0.1, 0x2B2B2B, x, 1.2, 0.0, em)
@@ -752,24 +758,24 @@ export function criarMapa(palco, opcoes = {}) {
       jan(xN + 1.2, 1.7, ZO - 0.06, Math.PI)
       jan(xN - 1.4, Y + 1.5, ZO - 0.06, Math.PI); jan(xN + 1.6, Y + 1.5, ZO - 0.06, Math.PI)
       for (const z of [37.0, 41.0]) jan(XO + 0.06, 1.7, z, Math.PI / 2, 1.6, 0.9)
-      for (const z of [34.4, 38.6, 46.0]) jan(XO + 0.06, Y + 1.5, z, Math.PI / 2)
+      for (const z of [34.4, 38.6, 42.6]) jan(XO + 0.06, Y + 1.5, z, Math.PI / 2)
       // portas: apoio na frente do prédio, banheiro na lateral, escritório no alto da escada
       const porta = (x, y, z, rotY) => { const sx = Math.sin(rotY), sz = Math.cos(rotY); bloco(1.05, 2.2, 0.04, 0x6F757B, x + sx * 0.02, y + 1.1, z + sz * 0.02).rotation.y = rotY; bloco(0.9, 2.1, 0.04, 0xC3C7CB, x + sx * 0.06, y + 1.05, z + sz * 0.06).rotation.y = rotY }
-      porta(xN - 1.6, 0, ZO, Math.PI); porta(XO, 0, 45.6, Math.PI / 2); porta(XO, Y, 42.5, Math.PI / 2)
+      porta(xN - 1.6, 0, ZO, Math.PI); porta(XO, 0, 45.6, Math.PI / 2); porta(XO, Y, L - 0.95, Math.PI / 2)
       placa(texto(['Expedição'], { cor: '#1A1A1A', borda: '#9AA0A6', fundo: '#FFFFFF', tam: 60 }), 0.8, 0.26, xN + 1.2, 2.55, ZO - 0.07, Math.PI)
       placa(texto(['Banheiro'], { cor: '#1A1A1A', borda: null, fundo: '#FFFFFF' }), 1.0, 0.32, XO + 0.07, 2.45, 45.6, Math.PI / 2)
       rotulo(['Apoio fábrica'], xN, 2.2, ZO - 0.6, 2.6)
-      rotulo(['Banheiro'], XO + 0.8, 2.6, 46.4, 2.0)
-      // escada na lateral do prédio, do chão (perto da frente da prateleira) subindo até o patamar da porta do escritório
-      const zi = 36.4, zf = 41.6, n = 17, ps = (zf - zi) / n, dg = Y / n, xe = XO + 0.58
-      for (let i = 0; i < n; i++) bloco(1.1, 0.06, ps + 0.02, 0x6b7076, xe, dg * (i + 1) - 0.03, zi + ps * (i + 0.5))
-      const comp = Math.hypot(zf - zi, Y), ang = Math.atan2(Y, zf - zi)
-      for (const x of [XO + 0.03, XO + 1.13]) { const v = bloco(0.06, 0.25, comp, 0x4f5459, x, Y / 2, (zi + zf) / 2); v.rotation.x = -ang }
-      const cr = bloco(0.05, 0.05, comp, 0x8E9398, XO + 1.13, Y / 2 + 0.95, (zi + zf) / 2); cr.rotation.x = -ang
-      for (let i = 1; i < 4; i++) { const z = zi + (zf - zi) * i / 4; cil(0.02, 0.02, 0.95, 0x8E9398, XO + 1.13, (z - zi) * Math.tan(ang) + 0.48, z, cena, 8) }
-      bloco(1.1, 0.18, 1.8, 0x6b7076, xe, Y - 0.09, zf + 0.9, true)                                   // patamar
-      bloco(0.05, 0.05, 1.8, 0x8E9398, XO + 1.13, Y + 0.95, zf + 0.9); bloco(1.1, 0.05, 0.05, 0x8E9398, xe, Y + 0.95, zf + 1.8)
-      for (const z of [zf + 0.05, zf + 1.75]) cil(0.035, 0.035, Y - 0.18, 0x6b7076, XO + 1.08, (Y - 0.18) / 2, z, cena, 8)
+      rotulo(['Banheiro'], XO + 0.8, 2.6, 44.9, 2.0)
+      // escada junto da parede da frente (Chai, 04/12/2026): do chão, perto do portão, subindo para a esquerda até o patamar da porta do escritório
+      const zs = L - 0.85, xt = XO + 1.2, xf = xt + 3.6, n = 15, ps = (xf - xt) / n, dg = Y / n
+      for (let i = 0; i < n; i++) bloco(ps + 0.02, 0.06, 1.0, 0x6b7076, xf - ps * (i + 0.5), dg * (i + 1) - 0.03, zs)
+      const comp = Math.hypot(xf - xt, Y), ang = Math.atan2(Y, xf - xt)
+      for (const z of [zs - 0.52, zs + 0.52]) { const v = bloco(comp, 0.25, 0.06, 0x4f5459, (xt + xf) / 2, Y / 2, z); v.rotation.z = -ang }
+      const cr = bloco(comp, 0.05, 0.05, 0x8E9398, (xt + xf) / 2, Y / 2 + 0.95, zs - 0.52); cr.rotation.z = -ang
+      for (let i = 1; i < 4; i++) { const x = xf - (xf - xt) * i / 4; cil(0.02, 0.02, 0.95, 0x8E9398, x, (xf - x) * Math.tan(ang) + 0.48, zs - 0.52, cena, 8) }
+      bloco(1.2, 0.18, 1.3, 0x6b7076, XO + 0.6, Y - 0.09, zs, true)                                     // patamar
+      bloco(1.2, 0.05, 0.05, 0x8E9398, XO + 0.6, Y + 0.95, zs - 0.62)
+      for (const z of [zs - 0.6, zs + 0.55]) cil(0.035, 0.035, Y - 0.18, 0x6b7076, XO + 1.15, (Y - 0.18) / 2, z, cena, 8)
       // escritório: mesas com computador e cadeiras; banheiro no canto de baixo à esquerda
       for (const [x, z] of [[-15.0, 34.0], [-12.3, 34.0], [-15.0, 37.3], [-12.3, 37.3], [-15.0, 40.6], [-12.3, 40.6]]) {
         bloco(1.5, 0.05, 0.75, 0xEDEBE6, x, Y + 0.74, z)
