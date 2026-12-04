@@ -695,7 +695,7 @@ body{background:var(--bg)}
 .vx-itens tr.vx-fim>td{background:var(--sunken);color:var(--muted)}.vx-itens tr.vx-fim .pill{filter:grayscale(1);opacity:.85}
 .vx-itens tr.vx-fim-c{cursor:pointer}.vx-itens tr.vx-fim-c:hover>td{background:color-mix(in srgb,var(--sunken) 80%,var(--line))}.vx-itens tr.vx-fim-c:focus-visible{outline:2px solid var(--red);outline-offset:-2px}.vx-seta{color:var(--muted);width:1%}
 .vx-fim-det{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:2px 0}
-.vx-rom{margin:0 0 12px}.vx-rom-novo{border-left:4px solid var(--red)}.vx-rom-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.vx-rom-t .bt{margin-left:auto}.vx-rom .scroll{margin-top:10px}.vx-rom-ult{margin:0 0 10px}.vx-rom-aviso{display:flex;align-items:center;gap:8px;margin:0 0 12px}.vx-romn{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center}[aria-pressed="true"] .vx-romn{background:#fff;color:var(--red)}.vx-romtab .vx-romac{white-space:nowrap;text-align:right}.vx-romtab tr.vx-romab td{background:var(--bg2,rgba(0,0,0,.03))}.vx-romdet>td{padding:4px 10px 12px}
+.vx-rom{margin:0 0 12px}.vx-rom-novo{border-left:4px solid var(--red)}.vx-rom-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.vx-rom-t .bt{margin-left:auto}.vx-rom .scroll{margin-top:10px}.vx-rom-ult{margin:0 0 10px}.vx-rom-aviso{display:flex;align-items:center;gap:8px;margin:0 0 12px}.vx-romn{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center}.prg-filtros{align-items:end;gap:10px 14px;flex-wrap:wrap}.prg-filtros .seg{align-self:end}.prg-bts{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}.prg-tab th,.prg-tab td{vertical-align:middle}.prg-tab .prg-mpcab{text-align:center;border-bottom:1px solid var(--line)}.prg-tab .prg-mp{background:rgba(215,31,38,.035)}.prg-tab .prg-desc{min-width:220px;max-width:340px;white-space:normal}.prg-q{width:84px;text-align:right;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit}.prg-q:focus{outline:2px solid var(--red);outline-offset:0;border-color:var(--red)}.prg-on td{background:rgba(215,31,38,.06)}.prg-on .prg-mp{background:rgba(215,31,38,.09)}.prg-tp{font-size:11px}.prg-ver{padding:3px 10px;font-size:12px;white-space:nowrap}.prg-det>td{padding:10px 12px 14px;background:var(--bg2,rgba(0,0,0,.02))}.prg-calc{display:grid;grid-template-columns:1fr 1fr;gap:14px}.prg-calc h4{margin:0 0 6px}.prg-nec{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.prg-nec .nfa-painel{margin:0}.prg-salvar{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px;margin-bottom:14px}.prg-salvar-t{display:grid;gap:2px;flex:1 1 100%}.prg-salvas{margin-top:14px}.nfa-painel h3{margin-top:0}@media (max-width:900px){.prg-calc,.prg-nec{grid-template-columns:1fr}}[aria-pressed="true"] .vx-romn{background:#fff;color:var(--red)}.vx-romtab .vx-romac{white-space:nowrap;text-align:right}.vx-romtab tr.vx-romab td{background:var(--bg2,rgba(0,0,0,.03))}.vx-romdet>td{padding:4px 10px 12px}
 .pill.vx-etq-ok{background:var(--sunken);color:var(--muted);border:1px solid var(--line);filter:none;opacity:1}
 tr.vx-painel td{background:var(--sunken)}
 .vx-conf{display:grid;gap:10px;padding:6px 2px}.vx-opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -919,6 +919,7 @@ body{background:var(--bg)}
   <section id="v-estoque" class="section" hidden></section>
   <section id="v-estmov" class="section" hidden></section>
   <section id="v-pcpvaeso" class="section" hidden></section>
+  <section id="v-pcpprog" class="section" hidden></section>
   <section id="v-config" class="section" hidden></section>
   <section id="v-bloqueio" class="section" hidden></section>
 </div>
@@ -1031,7 +1032,7 @@ const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Cl
   ['entradas','Entradas',[['-','Lançador de NF'],['notas','Notas para lançar'],['entrada','Entrada de Notas'],['lancadas','Lançadas'],['padrao','Padrão de lançamento'],['-','Análise'],['nfe','NF-e'],['custonf','Custo NF entrada']]],
   ['estruturas','Estruturas',[['estrutura','Estrutura do produto'],['formacao','Formação de preço'],['roteiro','Roteiro']]],
   ['estoque','Estoque',[['estoque','Estoque'],['estmov','Movimentações']]],
-  ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso']]],
+  ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso'],['pcpprog','Programação']]],
   ['comercial','Comercial',[['orcamentos','Orçamentos'],['orcaudit','Auditoria']]],
   ['faturamento','Faturamento',[['faturamento','Faturamento'],['fpvenda','Formação de preço'],['tabpreco','Tabela de preços']]],
   ['contabilidade','Contabilidade',[['mc','MC'],['dre','DRE']]],
@@ -1058,7 +1059,7 @@ function route(){let t=ABAS.includes(location.hash.slice(1))?location.hash.slice
   if(t==='home'){const hr=new Date().getHours();$('olhoMod').textContent='Painel de controle';$('tituloMod').innerHTML=(hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite')+(S.nome||S.perfil?', <span class="nome-red">'+esc(S.nome||S.perfil)+'</span>':'');$('subMod').textContent='Acompanhe os principais indicadores e acesse rapidamente as áreas do sistema.';$('subMod').hidden=false;$('trilha').innerHTML='Sistema PKS<span class="sep">/</span><b>Home</b>'}
   else{$('olhoMod').textContent=({faturamento:'Indicadores comerciais'})[t]||m[1];$('tituloMod').textContent=nomeT;$('subMod').hidden=true;$('trilha').innerHTML='Sistema PKS<span class="sep">/</span>'+m[1]+(m[1]!==nomeT?'<span class="sep">/</span><b>'+nomeT+'</b>':'')}
   document.querySelector('.topo').classList.toggle('topo-home',t==='home');
-  const nb=$('countsBox');if(nb)nb.hidden=t!=='notas';document.querySelector('.topo').hidden=['nfe','pcpvaeso','estoque','tabpreco','orcamentos','orcaudit'].includes(t);const pp=$('perPanel');if(pp&&t!=='notas')pp.hidden=true;
+  const nb=$('countsBox');if(nb)nb.hidden=t!=='notas';document.querySelector('.topo').hidden=['nfe','pcpvaeso','pcpprog','estoque','tabpreco','orcamentos','orcaudit'].includes(t);const pp=$('perPanel');if(pp&&t!=='notas')pp.hidden=true;
   if(t==='config')renderConfig();
   if(window.MOD)window.MOD.mostrar(t);
   if(S.polChamado){S.polIdx=0;S.polMais=false;renderPolenta()}}
@@ -1649,6 +1650,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=4f159d897f"></script>
+<script src="modulos.js?v=dfb0b7b528"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>
