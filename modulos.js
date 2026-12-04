@@ -908,7 +908,8 @@ function estoqueDados(box,fn){
 }
 const estCliUI=(k,clientes)=>selUI(k,[['todos','Todos os clientes'],...PRINCIPAIS.map(([c,l])=>[clientes.find(x=>x.includes(c))||c,'★ '+l]),...clientes.map(c=>[c,c])],'Cliente');
 function renderEstoque(){
-  const box=$('v-estoque'),T=estoqueDados(box);if(!T)return;
+  /* Fora de linha (Cadastros › Produtos) não aparece no Estoque (pedido do Chai, 04/12/2026) */
+  const box=$('v-estoque'),T0=estoqueDados(box);if(!T0)return;const T=T0.filter(r=>linhaProd(r.cod)!=='fora');
   const clientes=[...new Set(T.map(r=>r.cli))].sort(COLL.compare),cli=ui('est_pcli','todos'),q=ui('b_estq',''),aberto=ui('estq_open',()=>new Set());
   const R=T.filter(r=>(cli==='todos'||r.cli===cli)&&casa(`${r.cod} ${r.desc} ${r.cli}`,q)),soma=(rs,k)=>rs.reduce((a,r)=>a+(r[k]||0),0),semV='<span class="muted">–</span>';
   const cols=[{k:'cod',l:'Código',cls:()=>'mono',f:r=>`<span class="seta">${aberto.has(r.k)?'▾':'›'}</span> ${esc(r.cod)}`},{k:'desc',l:'Descrição',cls:()=>'trunca',f:r=>`<span title="${esc(r.desc)}">${esc(r.desc)}</span>`},
@@ -1452,6 +1453,8 @@ function prgCalc(cod){M._prg=M._prg||{};if(M._prg[cod])return M._prg[cod];
   const inj=formacao(cod,false).inj.filter(r=>r.injeta).map(r=>({peca:r.peca,desc:r.desc,mult:r.mult,molde:r.molde||'',inj:procDe(r.peca)?.inj||'',cav:r.cav,ciclo:r.ciclo,ph:r.ph,h:r.h}));
   return M._prg[cod]={mps,inj,pcsPallet:f.pcsPallet,hPc:inj.reduce((a,r)=>a+r.h,0)}}
 const prgQ=()=>ui('prg_q',()=>({}));
+/* Fora de linha (Cadastros › Produtos) não aparece na Programação (pedido do Chai, 04/12/2026) */
+const prgAtivos=()=>prgProdutos().filter(p=>linhaProd(p.cod)!=='fora');
 const prgNum=s=>{const v=+String(s||'').replace(/\s/g,'').replace(/\./g,'').replace(',','.');return isFinite(v)&&v>0?Math.round(v):0};
 const n1=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 /* Necessidades de uma lista de itens {cod,desc,q}. */
@@ -1463,7 +1466,7 @@ function prgNecessidades(itens){
       linhas.push({cod:it.cod,peca:r.peca,pdesc:r.desc,molde:r.molde,inj:r.inj,q:r.mult*it.q,ph:r.ph,h:hh})}}
   const ordT=t=>{const i=PRG_TIPOS.indexOf(t);return i<0?99:i};
   return {itens:itens.map(i=>({cod:i.cod,desc:i.desc,q:i.q})),mp:[...mp.values()].sort((a,b)=>ordT(a.tipo)-ordT(b.tipo)||b.kg-a.kg),inj:[...inj.values()].sort((a,b)=>COLL.compare(a.inj,b.inj)),linhas,kg,h}}
-function prgItensAtuais(){const Q=prgQ(),P=new Map(prgProdutos().map(p=>[p.cod,p]));
+function prgItensAtuais(){const Q=prgQ(),P=new Map(prgAtivos().map(p=>[p.cod,p]));
   return Object.entries(Q).filter(([c,q])=>q>0&&P.has(c)).map(([c,q])=>({cod:c,desc:P.get(c).desc,q})).sort((a,b)=>fpvOrdem(a,b))}
 function renderPcpProg(){
   const box=$('v-pcpprog');
@@ -1474,7 +1477,7 @@ function renderPcpProg(){
 }
 function prgTelaProg(atuais){
   const Q=prgQ(),cli=ui('prg_cli','vaeso'),vis=ui('prg_vis','todos'),q=ui('b_prg',''),ab=ui('prg_ab','');
-  const P=prgProdutos().filter(p=>cli==='todos'||p.g===cli),progr=P.filter(p=>Q[p.cod]>0);
+  const P=prgAtivos().filter(p=>cli==='todos'||p.g===cli),progr=P.filter(p=>Q[p.cod]>0);
   const L=(vis==='prog'?progr:P).filter(p=>casa(`${p.cod} ${p.tipo} ${p.desc}`,q));
   const nec=prgNecessidades(atuais);
   /* Colunas de consumo: tipos de MP usados pelos produtos do cliente escolhido. */
@@ -1531,7 +1534,7 @@ function prgCsvNec(N,nome){const L=[],lin=a=>L.push(a.map(prgCsvV).join(';'));
   lin([]);lin(['Horas por injetora']);lin(['Injetora','Peças','Horas']);for(const r of N.inj)lin([r.inj,r.pecas,r.h]);lin(['Total','',N.h]);
   lin([]);lin(['Por item']);lin(['SKU','Peça','Molde','Injetora','Peças','Pç/h','Horas']);for(const l of N.linhas)lin([l.cod,l.peca,l.molde,l.inj,l.q,l.ph||'',l.h]);
   baixaCsv('necessidades-producao.csv',String.fromCharCode(65279)+L.join(String.fromCharCode(13,10)))}
-function prgCsvProg(){const Q=prgQ(),cli=ui('prg_cli','vaeso');const P=prgProdutos().filter(p=>cli==='todos'||p.g===cli);
+function prgCsvProg(){const Q=prgQ(),cli=ui('prg_cli','vaeso');const P=prgAtivos().filter(p=>cli==='todos'||p.g===cli);
   const L=[['Tipo','SKU','Descrição','Quantidade','Pallets','MP (kg)','Horas'].map(prgCsvV).join(';')];
   for(const p of P){const c=prgCalc(p.cod),q=+Q[p.cod]||0;L.push([p.tipo,p.cod,p.desc,q,q&&c.pcsPallet?q/c.pcsPallet:'',c.mps.reduce((a,m)=>a+m.kg*q,0),c.hPc*q].map(prgCsvV).join(';'))}
   baixaCsv('programacao.csv',String.fromCharCode(65279)+L.join(String.fromCharCode(13,10)))}
@@ -1712,7 +1715,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.mb){M.ui['b
 /* custos manuais e DRE salvos no banco */
 (function esperaDb(){if(!S.db){setTimeout(esperaDb,500);return}
   S.db.collection('custos').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.custosManuais=o;if(['estrutura','mc','dre','produtos','formacao','custonf','fpvenda'].includes(M.atual)&&!(document.activeElement?.dataset?.custo)&&!(document.activeElement?.dataset?.itcampo))rerender()},()=>{});
-  S.db.collection('prodlinha').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.prodLinha=o;if(M.atual==='produtos'&&!document.activeElement?.dataset?.prodlinha)rerender()},()=>{});
+  S.db.collection('prodlinha').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.prodLinha=o;if(['produtos','estoque','pcpprog'].includes(M.atual)&&!document.activeElement?.dataset?.prodlinha&&!document.activeElement?.dataset?.prgq)rerender()},()=>{});
   S.db.collection('formacao').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.form=o;if((M.atual==='formacao'||M.atual==='fpvenda')&&!document.activeElement?.dataset?.fpf&&!document.activeElement?.dataset?.fpmp&&!document.activeElement?.dataset?.fpvpreco&&!document.activeElement?.dataset?.fpvemb&&!document.activeElement?.dataset?.fpvinj)rerender()},()=>{});
   S.db.collection('classif').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.classif=o;if(!document.activeElement?.dataset?.cls)rerender()},()=>{});
   S.db.doc('config/categorias').onSnapshot(s=>{M.cats=s.exists?(s.data().lista||[]):[];if(['forn','nfe'].includes(M.atual))rerender()},()=>{});
