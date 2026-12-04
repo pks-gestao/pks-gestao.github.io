@@ -1618,7 +1618,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest?.('[data-pr
 /* ---------- PCP › MAPA PKS (pedido do Chai, 04/12/2026): a fábrica em 3D, cópia do Mapa PKS do Gestão Vaeso (mapa3d.js, three.js do jsDelivr).
    Sem a carga do orçamento da Vaeso. Clicar numa injetora abre a ficha com os moldes do roteiro da PKS na tonelagem dela.
    O 3D é montado uma vez por visita: rerender não refaz o palco; ao sair da tela o mapa é destruído (M.mostrar). */
-const MAPA_JS='mapa3d.js?v=6b83ae16fe';
+const MAPA_JS='mapa3d.js?v=4dedb57692';
 function mapaFicha(){const box=$('mapaFicha');if(!box)return;const id=M.mapaSel,q=(M.mapaMaqs||[]).find(m=>m.id===id);
   if(!q){box.hidden=true;box.innerHTML='';return}
   const ton=q.ton?q.ton+'T':'',R=(rotLinhas()||[]).filter(r=>/INJE/i.test(r.Descricao||'')&&ton&&injetora(r.Descricao)===ton);
@@ -1635,7 +1635,7 @@ function renderPcpMapa(){
   if(M.mapa&&box.querySelector('.cm-palco canvas'))return;
   M.mapaTg={nomes:true,ponte:false,avatares:false};M.mapaSel=null;M.mapaListaAb=false;
   box.innerHTML=`<div class="cm-raiz"><div class="cm-mapa"><div class="cm-palco" id="mapaPalco"></div><div class="cm-aviso3d" id="mapaAviso">Montando a fábrica em 3D…</div>
-    <div class="cm-barra3d" id="mapaBarra" hidden><button type="button" class="cm-bt cm-bt--inj" data-mapa="lista" aria-expanded="false">Injetoras</button><button type="button" class="cm-bt" data-mapa="geral">Visão geral</button><button type="button" class="cm-bt" data-mapa="reuniao">Da sala de reunião</button><span class="cm-sep"></span>
+    <div class="cm-barra3d" id="mapaBarra" hidden><button type="button" class="cm-bt cm-bt--inj" data-mapa="lista" aria-expanded="false">Injetoras</button><span class="cm-gal" role="group" aria-label="Galpão"><button type="button" class="cm-bt" data-mapagal="inteiro" aria-pressed="true">Galpão inteiro</button><button type="button" class="cm-bt" data-mapagal="fabrica" aria-pressed="false">Fábrica</button><button type="button" class="cm-bt" data-mapagal="estoque" aria-pressed="false">Estoque</button></span><button type="button" class="cm-bt" data-mapa="geral">Visão geral</button><button type="button" class="cm-bt" data-mapa="reuniao">Da sala de reunião</button><span class="cm-sep"></span>
       <button type="button" class="cm-bt" data-mapatg="nomes" aria-pressed="true">Nomes</button><button type="button" class="cm-bt" data-mapatg="ponte" aria-pressed="false">Mover a ponte</button><button type="button" class="cm-bt" data-mapatg="avatares" aria-pressed="false">Avatares</button>
       <button type="button" class="cm-bt cm-bt--zoom" data-mapa="mais" aria-label="Aproximar">+</button><button type="button" class="cm-bt cm-bt--zoom" data-mapa="menos" aria-label="Afastar">−</button></div>
     <div class="cm-teclas" id="mapaTeclas" hidden>Setas ou W A S D para andar · + e − para o zoom · arraste para girar</div>
@@ -1650,12 +1650,14 @@ function renderPcpMapa(){
     catch(e){$('mapaAviso').textContent='Este navegador não conseguiu abrir o 3D.'}
   }).catch(()=>{const a=$('mapaAviso');if(a)a.textContent='Não foi possível carregar o 3D. Confira a internet e abra a tela de novo.'});
 }
+function mapaGal(){const g=M.mapa?.modo?.()||'inteiro';document.querySelectorAll('[data-mapagal]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mapagal===g))}
 function mapaFechar(){if(M.mapa){try{M.mapa.destruir()}catch{}M.mapa=null}M.mapaVez=(M.mapaVez||0)+1}
-document.addEventListener('click',e=>{const t=e.target.closest?.('[data-mapa],[data-mapatg],[data-mapasel]');if(!t||!M.mapa&&!t.dataset.mapa)return;const m=M.mapa;
-  if(t.dataset.mapasel){M.mapaSel=t.dataset.mapasel;M.mapaListaAb=false;m.escolher(M.mapaSel);mapaLista();mapaFicha();return}
-  if(t.dataset.mapatg){const k=t.dataset.mapatg,v=!M.mapaTg[k];M.mapaTg[k]=v;t.setAttribute('aria-pressed',v);m[k](v);return}
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-mapa],[data-mapatg],[data-mapasel],[data-mapagal]');if(!t||!M.mapa&&!t.dataset.mapa)return;const m=M.mapa;
+  if(t.dataset.mapagal){m.galpao(t.dataset.mapagal);if(t.dataset.mapagal==='estoque'){M.mapaSel=null;M.mapaListaAb=false;mapaLista();mapaFicha()}mapaGal();return}
+  if(t.dataset.mapasel){M.mapaSel=t.dataset.mapasel;M.mapaListaAb=false;m.escolher(M.mapaSel);mapaLista();mapaFicha();mapaGal();return}
+  if(t.dataset.mapatg){const k=t.dataset.mapatg,v=!M.mapaTg[k];M.mapaTg[k]=v;t.setAttribute('aria-pressed',v);m[k](v);mapaGal();return}
   const a=t.dataset.mapa;if(!m)return;
-  if(a==='lista'){M.mapaListaAb=!M.mapaListaAb;mapaLista()}else if(a==='geral'||a==='reuniao')m.vista(a);else if(a==='mais')m.zoom(0.7);else if(a==='menos')m.zoom(1.4);
+  if(a==='lista'){M.mapaListaAb=!M.mapaListaAb;mapaLista()}else if(a==='geral'||a==='reuniao'){m.vista(a);mapaGal()}else if(a==='mais')m.zoom(0.7);else if(a==='menos')m.zoom(1.4);
   else if(a==='fechar'){M.mapaSel=null;m.escolher(null);mapaLista();mapaFicha()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.mapaListaAb){M.mapaListaAb=false;mapaLista()}});
 const RENDER={tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,pcpmapa:renderPcpMapa,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};

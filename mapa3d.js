@@ -1,4 +1,5 @@
 /* MAPA PKS (PCP › MAPA PKS, pedido do Chai, 04/12/2026): cópia do Mapa PKS em 3D do Gestão Vaeso (Planejamento de recursos), sem a carga do orçamento.
+   Com o galpão do estoque à esquerda (mesmo tamanho) e galpao('inteiro'|'fabrica'|'estoque') para ver os dois ou só um.
    three.js 0.169.0 do jsDelivr. Mudanças: ver o comentário dos avatares. */
 /* Mapa PKS em 3D (three.js): a fábrica de injeção com as injetoras pintadas pela carga do plano do orçamento.
    Veio da prévia de 02/12/2026 (relatorios/fabrica-previa/mapa3d.js), aprovada pelo Chai. Carrega só quando a subaba abre (CargaMapa.jsx).
@@ -172,7 +173,7 @@ export function criarMapa(palco, opcoes = {}) {
   /* paredes de tijolo (só por dentro: de fora a câmera vê através) */
   function parede(comp, x, z, rotY, alt = ALT, y = alt / 2) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(comp, alt), new THREE.MeshStandardMaterial({ map: tex(512, tijolo, comp / 2.6, alt / 2.6), roughness: 0.9 }))
-    m.position.set(x, y, z); m.rotation.y = rotY; m.receiveShadow = true; cena.add(m)
+    m.position.set(x, y, z); m.rotation.y = rotY; m.receiveShadow = true; cena.add(m); return m
   }
   const ALT_PORTAO = 5.2, LP = PORTAO - 1.0 // o portão para a 1 m do pé da escada
   const MO = [XE + 0.15, XE + 2.95], ALT_MO = 2.2 // abertura para a sala do moinho, no fim do corredor da esquerda
@@ -188,11 +189,7 @@ export function criarMapa(palco, opcoes = {}) {
   const AB = [44.3, 47.1] // passagem aberta na parede da esquerda, junto do portão (sem porta, sempre aberta)
   parede(AB[0] - ZN, XE, (ZN + AB[0]) / 2, Math.PI / 2); parede(L - AB[1], XE, (AB[1] + L) / 2, Math.PI / 2); parede(AB[1] - AB[0], XE, (AB[0] + AB[1]) / 2, Math.PI / 2, ALT - ALT_MO, (ALT + ALT_MO) / 2)
   {
-    const zm = (AB[0] + AB[1]) / 2, la = AB[1] - AB[0]
-    const fundo = new THREE.Mesh(new THREE.PlaneGeometry(la + 1.4, ALT_MO + 0.4), mat(0x4B4F54)); fundo.rotation.y = Math.PI / 2; fundo.position.set(XE - 2.6, (ALT_MO + 0.4) / 2, zm); cena.add(fundo)
-    const pisoA = new THREE.Mesh(new THREE.PlaneGeometry(2.6, la), mat(0x9A9EA2)); pisoA.rotation.x = -Math.PI / 2; pisoA.position.set(XE - 1.3, 0.002, zm); cena.add(pisoA)
-    for (const z of AB) { const ld = new THREE.Mesh(new THREE.PlaneGeometry(2.6, ALT_MO), mat(0x6A6E73, { side: THREE.DoubleSide })); ld.position.set(XE - 1.3, ALT_MO / 2, z); cena.add(ld) }
-    const tetoA = new THREE.Mesh(new THREE.PlaneGeometry(2.6, la), mat(0x5A5E63, { side: THREE.DoubleSide })); tetoA.rotation.x = Math.PI / 2; tetoA.position.set(XE - 1.3, ALT_MO, zm); cena.add(tetoA)
+    const zm = (AB[0] + AB[1]) / 2, la = AB[1] - AB[0]   // a passagem leva ao galpão do estoque (abaixo)
     caixa(0.2, ALT_MO, 0.12, 0x8E9398, XE + 0.05, ALT_MO / 2, AB[0] - 0.06); caixa(0.2, ALT_MO, 0.12, 0x8E9398, XE + 0.05, ALT_MO / 2, AB[1] + 0.06); caixa(0.2, 0.12, la + 0.24, 0x8E9398, XE + 0.05, ALT_MO + 0.06, zm)
   }
   parede(L - ZN, W, (ZN + L) / 2, -Math.PI / 2)
@@ -582,6 +579,218 @@ export function criarMapa(palco, opcoes = {}) {
 
   palete(13.0, 41.0); palete(13.0, 39.5)
 
+  /* ---------- galpão do estoque (pedido do Chai, 04/12/2026, croqui e fotos) ----------
+     À esquerda da fábrica e do mesmo tamanho; a parede comum é x = XE, com a passagem AB junto dos portões.
+     Fundo: montagem. Porta-pallets na parede da esquerda, no meio e na parede da direita; aramados entre o do meio e o da direita.
+     Frente à esquerda: prédio de dois andares (embaixo apoio da fábrica e banheiro; em cima escritório com banheiro no canto),
+     escada na lateral subindo para a frente. Frente à direita: expedição e o portão, perto da parede comum. */
+  const XS = XE - (W - XE)
+  const antesEst = new Set(cena.children)
+  {
+    const gC = new Map()
+    const bloco = (w, h, d, m, x, y, z, sombra = false, pai = cena) => {
+      const k = `${w.toFixed(2)}|${h.toFixed(2)}|${d.toFixed(2)}`
+      if (!gC.has(k)) gC.set(k, new THREE.BoxGeometry(w, h, d))
+      const me = new THREE.Mesh(gC.get(k), typeof m === 'number' ? mat(m) : m); me.position.set(x, y, z); me.castShadow = sombra; me.receiveShadow = true; pai.add(me); return me
+    }
+    const r = sorteio(17)
+    const XO = -9.6, ZO = 32.0, ZB = 43.5            // prédio: x de XS a XO, z de ZO a L; banheiro de baixo de ZB a L
+    const ZM = 8.0, ZR = [8.8, 27.0]                  // montagem até ZM; porta-pallets e aramados de ZR[0] a ZR[1]
+    const RK = { esq: [XS + 0.4, XS + 1.6], meio: [-11.55, -8.95], aram: [-5.35, -2.95], dir: [0.45, 1.6] }
+    const PT = [-5.4, -0.2], CZ = [27.6, 30.6], FA = [-4.2, -1.4]   // portão, corredor de cruzamento e corredor do portão
+
+    /* piso, corredores azuis e montagem */
+    const chaoE = new THREE.Mesh(new THREE.PlaneGeometry(XE - XS, L - ZN), new THREE.MeshStandardMaterial({ map: tex(512, piso, (XE - XS) / 6, (L - ZN) / 6), roughness: 0.55 }))
+    chaoE.rotation.x = -Math.PI / 2; chaoE.position.set((XS + XE) / 2, 0, (ZN + L) / 2); chaoE.receiveShadow = true; cena.add(chaoE)
+    corredor(RK.esq[1], ZM, RK.meio[0], ZO - 0.2, [[CZ[0], CZ[1], 1]])
+    corredor(RK.meio[1], ZM, RK.aram[0], CZ[1], [[CZ[0], CZ[1], 0], [CZ[0], CZ[1], 1]])
+    corredor(RK.aram[1], ZM, RK.dir[0], CZ[1], [[CZ[0], CZ[1], 0], [CZ[0], CZ[1], 1]])
+    corredor(RK.meio[0], CZ[0], RK.dir[0], CZ[1], [[RK.meio[1], RK.aram[0], 0], [RK.aram[1], RK.dir[0], 0], [FA[0], FA[1], 1]])
+    corredor(FA[0], CZ[1], FA[1], L, [[AB[0], AB[1], 1]])
+    corredor(FA[1], AB[0], XE, AB[1])                                     // do corredor do portão até a passagem para a fábrica
+    pintura(XS, ZN, XE, ZM, 0xC3C7CA, 0.003)
+
+    /* paredes, pilares, janelas e portão */
+    parede(L - ZN, XS, (ZN + L) / 2, Math.PI / 2)
+    parede(XE - XS, (XS + XE) / 2, ZN, 0)
+    parede(PT[0] - XS, (XS + PT[0]) / 2, L, Math.PI); parede(XE - PT[1], (PT[1] + XE) / 2, L, Math.PI)
+    parede(PT[1] - PT[0], (PT[0] + PT[1]) / 2, L, Math.PI, ALT - ALT_PORTAO, (ALT + ALT_PORTAO) / 2)
+    // parede comum vista do estoque, com a passagem aberta para a fábrica
+    parede(AB[0] - ZN, XE - 0.01, (ZN + AB[0]) / 2, -Math.PI / 2); parede(L - AB[1], XE - 0.01, (AB[1] + L) / 2, -Math.PI / 2)
+    parede(AB[1] - AB[0], XE - 0.01, (AB[0] + AB[1]) / 2, -Math.PI / 2, ALT - ALT_MO, (ALT + ALT_MO) / 2)
+    rotulo(['Passagem para a fábrica'], XE - 0.6, ALT_MO + 0.7, (AB[0] + AB[1]) / 2, 3.2)
+    for (let z = ZN; z <= L + 0.1; z += 6) { const zp = Math.max(ZN + 0.18, Math.min(z, L - 0.18)); caixa(0.35, ALT, 0.35, C.cinza, XS + 0.18, ALT / 2, zp); caixa(0.35, ALT, 0.35, C.cinza, XE - 0.18, ALT / 2, zp) }
+    for (let z = 3; z < 26; z += 6) placa(texJan, 2.6, 1.6, XS + 0.02, 6.6, z + 3, Math.PI / 2)
+    ;[-14, -9, -4].forEach(x => placa(texJan, 2.8, 1.5, x, 6.4, ZN + 0.02))
+    {
+      const alu = tex(256, (ctx, t) => { const gr = ctx.createLinearGradient(0, 0, t, 0); gr.addColorStop(0, '#c9ced2'); gr.addColorStop(0.5, '#e3e6e8'); gr.addColorStop(1, '#bfc4c8'); ctx.fillStyle = gr; ctx.fillRect(0, 0, t, t); ctx.fillStyle = 'rgba(90,96,102,.35)'; for (let i = 0; i < t; i += 16) ctx.fillRect(i, 0, 2, t) }, 2.5, 1)
+      const lp = PT[1] - PT[0], folha = lp / 2 + 0.3
+      // portão aberto (fotos): as duas folhas correram para a esquerda, junto da parede
+      placa(alu, folha, ALT_PORTAO - 0.2, PT[0] - folha / 2 + 0.2, (ALT_PORTAO - 0.2) / 2, L - 0.1, Math.PI)
+      placa(alu, folha, ALT_PORTAO - 0.2, PT[0] - folha / 2 - 0.1, (ALT_PORTAO - 0.2) / 2, L - 0.22, Math.PI)
+      caixa(lp * 2 + 0.6, 0.18, 0.3, 0x9aa0a6, PT[0], ALT_PORTAO - 0.1, L - 0.16)
+      const fora = new THREE.Mesh(new THREE.PlaneGeometry(lp + 3, 7), mat(0x9CA2A6, { roughness: 0.3 })); fora.rotation.x = -Math.PI / 2; fora.position.set((PT[0] + PT[1]) / 2, 0.001, L + 3.5); cena.add(fora)
+      placa(texto(['SAÍDA'], { fundo: '#1E7A3C', borda: null, cor: '#FFFFFF', tam: 90 }), 0.95, 0.3, (PT[0] + PT[1]) / 2, ALT_PORTAO + 0.45, L - 0.05, Math.PI)
+      rotulo(['Portão do estoque'], (PT[0] + PT[1]) / 2, ALT_PORTAO + 1.2, L - 0.6, 3.0)
+    }
+
+    /* cargas: palete com caixas PKS, fardos Vaeso com filme, sacos de matéria-prima */
+    const texCx = tex(256, (ctx, t) => {
+      ctx.fillStyle = '#C9A06E'; ctx.fillRect(0, 0, t, t); ctx.strokeStyle = 'rgba(95,62,30,.55)'; ctx.lineWidth = 3
+      for (let i = 0; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * t / 2, 0); ctx.lineTo(i * t / 2, t); ctx.stroke() }
+      for (let j = 0; j <= 3; j++) { ctx.beginPath(); ctx.moveTo(0, j * t / 3); ctx.lineTo(t, j * t / 3); ctx.stroke() }
+      ctx.fillStyle = '#C8312B'; for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) ctx.fillRect(i * t / 2 + 14, j * t / 3 + 16, 26, 10)
+    })
+    const texVa = tex(256, (ctx, t) => {
+      ctx.fillStyle = '#D7C6A4'; ctx.fillRect(0, 0, t, t); ctx.strokeStyle = 'rgba(110,90,60,.45)'; ctx.lineWidth = 3
+      for (let i = 0; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * t / 2, 0); ctx.lineTo(i * t / 2, t); ctx.stroke() }
+      for (let j = 0; j <= 4; j++) { ctx.beginPath(); ctx.moveTo(0, j * t / 4); ctx.lineTo(t, j * t / 4); ctx.stroke() }
+      ctx.fillStyle = '#3B4A52'; for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) ctx.fillRect(i * t / 2 + 20, j * t / 4 + 24, 40, 8)
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(0, 0, t, t)
+    })
+    const texPap = tex(256, (ctx, t) => { ctx.fillStyle = '#B8966A'; ctx.fillRect(0, 0, t, t); for (let y = 0; y < t; y += 4) { ctx.fillStyle = `rgba(80,55,30,${0.18 + (y % 12 ? 0 : 0.2)})`; ctx.fillRect(0, y, t, 1) } })
+    const mCx = new THREE.MeshStandardMaterial({ map: texCx, roughness: 0.85 })
+    const mVa = new THREE.MeshStandardMaterial({ map: texVa, roughness: 0.22, metalness: 0.05 })
+    const mPap = new THREE.MeshStandardMaterial({ map: texPap, roughness: 0.95 })
+    const mSaco = mat(0xECECE6, { roughness: 0.95 }), mAkro = mat(0x7FA6D6, { roughness: 0.9 })
+    function carga(x, y, z, w, d) {
+      bloco(w, 0.14, d, 0x9C7A4C, x, y + 0.07, z)
+      const t = r(); if (t < 0.08) return
+      const h = 0.9 + Math.floor(r() * 5) * 0.1, m = t < 0.5 ? mCx : t < 0.72 ? mVa : t < 0.88 ? mSaco : mAkro
+      bloco(w * 0.96, h, d * 0.96, m, x, y + 0.14 + h / 2, z)
+    }
+
+    /* porta-pallets: montantes azuis, longarinas laranja, 4 níveis (chão e 3 de longarina) */
+    const AZ = mat(0x2456A6, { metalness: 0.3, roughness: 0.5 }), LJ = mat(0xE2621B, { metalness: 0.2, roughness: 0.5 })
+    const NIV = [1.75, 3.35, 4.95], HR = 6.4, BAIA = 2.7
+    function portaPallet([x0, x1], z0, z1) {
+      const n = Math.max(1, Math.round((z1 - z0) / BAIA)), b = (z1 - z0) / n, dupla = x1 - x0 > 2
+      const fil = dupla ? [[x0, (x0 + x1) / 2], [(x0 + x1) / 2, x1]] : [[x0, x1]]
+      for (const [a, c] of fil) {
+        const xm = (a + c) / 2, w = Math.min(1.2, c - a - 0.14)
+        for (let i = 0; i <= n; i++) for (const x of [a + 0.06, c - 0.06]) bloco(0.09, HR, 0.09, AZ, x, HR / 2, z0 + i * b, true)
+        for (let i = 0; i < n; i++) for (const y of [0.5, 3.0, 5.6]) for (const x of [a + 0.06, c - 0.06]) bloco(0.05, 0.05, b, AZ, x, y, z0 + (i + 0.5) * b)
+        for (const y of NIV) for (const x of [a + 0.06, c - 0.06]) bloco(0.07, 0.12, z1 - z0, LJ, x, y, (z0 + z1) / 2)
+        for (let i = 0; i < n; i++) for (const y of [0, ...NIV.map(v => v + 0.06)]) for (const s of [-1, 1]) carga(xm, y, z0 + (i + 0.5) * b + s * b / 4, w, Math.min(1.05, b / 2 - 0.15))
+      }
+    }
+    portaPallet(RK.esq, ZR[0], 31.0); portaPallet(RK.meio, ZR[0], ZR[1]); portaPallet(RK.dir, ZR[0], ZR[1])
+    rotulo(['Porta-pallet'], (RK.esq[0] + RK.esq[1]) / 2 + 0.4, HR + 1.0, 19, 2.6)
+    rotulo(['Porta-pallet'], (RK.meio[0] + RK.meio[1]) / 2, HR + 1.0, 17.5, 2.6)
+    rotulo(['Porta-pallet'], (RK.dir[0] + RK.dir[1]) / 2 - 0.3, HR + 1.0, 17.5, 2.6)
+
+    /* aramados empilhados com a produção em sacos (vermelho, branco, verde-água, rosa) */
+    const CORES_A = [0xC8312B, 0xC8312B, 0xC8312B, 0xE9E9E4, 0x9CCBC3, 0xE3AFA9, 0xAFC0D2]
+    const aramado = (x, z, y, cor) => { bloco(1.2, 0.14, 1.0, 0x8D6A42, x, y + 0.07, z); bloco(1.08, 0.92, 0.88, mat(cor, { roughness: 0.6 }), x, y + 0.62, z); bloco(1.2, 1.1, 1.0, matGrade, x, y + 0.7, z) }
+    for (const x of [(RK.aram[0] * 3 + RK.aram[1]) / 4, (RK.aram[0] + RK.aram[1] * 3) / 4])
+      for (let z = ZR[0] + 0.55; z < ZR[1]; z += 1.08) { const alt = 3 + (r() < 0.45 ? 1 : 0); for (let k = 0; k < alt; k++) if (!(k === alt - 1 && r() < 0.15)) aramado(x, z, k * 1.25, CORES_A[Math.floor(r() * CORES_A.length)]) }
+    rotulo(['Aramados'], (RK.aram[0] + RK.aram[1]) / 2, 6.2, 17.5, 2.4)
+    // caixas plásticas empilhadas (azul, verde e vermelha) na ponta dos aramados
+    for (let i = 0; i < 6; i++) { const x = -8.3 + (i % 3) * 0.6, z = 31.4 + Math.floor(i / 3) * 0.42, cor = [0x2456A6, 0x2E7D4F, 0x2456A6, 0xA8332A, 0x2E7D4F, 0x2456A6][i]; for (let k = 0; k < 5; k++) bloco(0.55, 0.3, 0.38, cor, x, 0.15 + k * 0.31, z) }
+
+    /* montagem no fundo: bancadas com máquinas, estantes e sacos de material colorido */
+    {
+      const mesa = (x, z, w, d) => { bloco(w, 0.05, d, 0x8b8f93, x, 0.88, z); for (const a of [-1, 1]) for (const b of [-1, 1]) bloco(0.05, 0.86, 0.05, 0x5a5f64, x + a * (w / 2 - 0.05), 0.43, z + b * (d / 2 - 0.05)) }
+      for (const [x, z] of [[-15.2, 4.2], [-13.2, 4.2], [-15.2, 6.4]]) {
+        mesa(x, z, 1.6, 0.8)
+        for (const a of [-1, 1]) for (const b of [-1, 1]) bloco(0.04, 1.4, 0.04, 0xB9BEC2, x + a * 0.7, 1.6, z + b * 0.32)   // quadro de alumínio
+        bloco(1.45, 0.04, 0.68, 0xB9BEC2, x, 2.3, z); bloco(0.3, 0.5, 0.3, 0x3A3D42, x, 1.15, z); bloco(0.5, 0.2, 0.4, 0x1E1E1E, x - 0.4, 1.0, z)
+        bloco(0.45, 0.06, 0.45, 0x2456A6, x, 0.5, z + 0.75); bloco(0.45, 0.45, 0.06, 0x2456A6, x, 0.8, z + 0.98)   // cadeira
+      }
+      // estantes laranja e azul na parede do fundo, com caixas e rolos
+      for (const [x0, x1] of [[-10.5, -6.5], [-6.3, -2.3]]) {
+        const zc = ZN + 0.45, w = x1 - x0
+        for (const x of [x0, x1]) bloco(0.07, 2.6, 0.07, AZ, x, 1.3, zc)
+        for (const y of [0.4, 1.1, 1.8, 2.5]) { bloco(w, 0.06, 0.7, LJ, (x0 + x1) / 2, y, zc); for (let i = 0; i < Math.floor(w / 0.5); i++) if (r() > 0.25) { const hh = 0.25 + r() * 0.25; bloco(0.42, hh, 0.5, r() > 0.5 ? mCx : mat(0x9AA0A6), x0 + 0.3 + i * 0.5, y + 0.03 + hh / 2, zc) } }
+      }
+      // sacos de material colorido (rosa, amarelo, verde-água) em paletes
+      const CORES_S = [0xE8B4B8, 0xF2E6A6, 0x7FCBC0, 0xB8C7E6, 0xE8B4B8]
+      for (let i = 0; i < 5; i++) {
+        const x = -10.2 + i * 1.35, z = 6.6
+        bloco(1.2, 0.14, 1.0, 0x9C7A4C, x, 0.07, z)
+        for (let k = 0; k < 4; k++) { const s = bloco(1.1, 0.2, 0.62, mat(CORES_S[(i + k) % CORES_S.length], { roughness: 0.75 }), x, 0.24 + k * 0.21, z + (k % 2 ? 0.18 : -0.18)); s.rotation.y = (r() - 0.5) * 0.15 }
+      }
+      // divisa do canto de cima à direita (croqui): tela até 2,2 m
+      const tela = new THREE.Mesh(new THREE.PlaneGeometry(ZM - 1.2 - ZN, 2.2), matGrade); tela.rotation.y = Math.PI / 2; tela.position.set(-1.6, 1.1, (ZN + ZM - 1.2) / 2); cena.add(tela)
+      bloco(1.2, 2.0, 2.2, mCx, 0.6, 1.0, 3.6)
+      rotulo(['Montagem'], -9, 3.6, 5, 3.0)
+    }
+
+    /* expedição na frente: paletes Vaeso com filme, pilhas de papelão, caixas PKS e a empilhadeira */
+    {
+      for (const x of [-0.6, 0.75]) for (let z = 32.6; z < 41.5; z += 1.15) { bloco(1.2, 0.14, 1.0, 0x9C7A4C, x, 0.07, z); const h = 1.4 + Math.floor(r() * 3) * 0.2; bloco(1.16, h, 0.98, mVa, x, 0.14 + h / 2, z) }
+      for (const [x, z, h] of [[-7.6, 33.2, 2.2], [-6.2, 33.2, 1.8], [-4.9, 33.4, 2.4], [-7.6, 34.8, 1.6], [-6.2, 34.9, 2.3], [-4.9, 35.1, 2.0], [-7.6, 36.4, 2.5], [-6.0, 36.6, 1.4]]) {
+        bloco(1.25, 0.14, 1.15, 0x9C7A4C, x, 0.07, z); bloco(1.25, h, 1.15, mPap, x, 0.14 + h / 2, z)
+      }
+      for (let i = 0; i < 14; i++) { const x = -7.9 + (i % 4) * 0.62 + (r() - 0.5) * 0.1, z = 38.6 + Math.floor(i / 4) * 0.5, y = (i % 3) * 0.42; const c = bloco(0.6, 0.4, 0.45, mCx, x, 0.2 + y, z); c.rotation.y = (r() - 0.5) * 0.3 }
+      for (let i = 0; i < 10; i++) { const x = -7.9 + (i % 3) * 0.62, z = 43.2 + Math.floor(i / 3) * 0.5; for (let k = 0; k < 3; k++) bloco(0.6, 0.4, 0.45, mCx, x, 0.2 + k * 0.41, z) }
+      // empilhadeira patolada (STILL): corpo laranja e cinza, mastro e garfos
+      const em = new THREE.Group(); em.position.set(-5.6, 0, 44.6); em.rotation.y = 0.2; cena.add(em)
+      caixa(0.8, 0.95, 0.75, 0xE2621B, 0, 0.55, 0.45, em); caixa(0.82, 0.12, 0.77, 0x3A3D42, 0, 1.08, 0.45, em)
+      caixa(0.86, 0.12, 0.25, 0x2B2B2B, 0, 0.06, 0.45, em)
+      for (const x of [-0.3, 0.3]) caixa(0.08, 2.2, 0.1, 0x2B2B2B, x, 1.2, 0.0, em)
+      caixa(0.7, 0.08, 0.1, 0x2B2B2B, 0, 2.28, 0.0, em); caixa(0.68, 0.5, 0.06, 0x2B2B2B, 0, 0.45, -0.1, em)
+      for (const x of [-0.22, 0.22]) caixa(0.12, 0.05, 1.1, 0x3A3D42, x, 0.1, -0.65, em)
+      caixa(0.06, 0.9, 0.06, 0x2B2B2B, 0, 1.4, 0.95, em); caixa(0.4, 0.06, 0.12, 0x2B2B2B, 0, 1.85, 0.95, em)
+      rotulo(['Expedição'], -2.8, 3.4, 39, 2.8)
+    }
+
+    /* prédio: embaixo apoio da fábrica e banheiro, em cima escritório; tijolo com quadro de concreto cinza (fotos) */
+    {
+      const PE = 3.0, Y = PE + 0.22, PS = 2.8, CINZA = 0x8C8F8E
+      const muroT = (comp, x, z, rotY, alt, y) => { const m = parede(comp, x, z, rotY, alt, y); m.material.side = THREE.DoubleSide; m.material.needsUpdate = true; return m }
+      const wN = XO - XS, wE = L - ZO, xN = (XS + XO) / 2, zE = (ZO + L) / 2
+      muroT(wN, xN, ZO, 0, PE, PE / 2); muroT(wE, XO, zE, Math.PI / 2, PE, PE / 2); muroT(wN, xN, ZB, 0, PE, PE / 2)
+      bloco(wN, 0.22, wE, 0xd9d6cf, xN, PE + 0.11, zE, true)                                       // laje
+      muroT(wN, xN, ZO, 0, PS, Y + PS / 2); muroT(wE, XO, zE, Math.PI / 2, PS, Y + PS / 2)
+      // quadro de concreto: cintas na laje e no alto, pilares nos cantos e no meio
+      for (const y of [PE + 0.05, Y + PS - 0.1]) { bloco(wN + 0.3, 0.32, 0.22, CINZA, xN, y, ZO - 0.02); bloco(0.22, 0.32, wE, CINZA, XO + 0.02, y, zE) }
+      for (const [x, z] of [[XO + 0.02, ZO - 0.02], [XO + 0.02, 43.9], [XS + wN / 2, ZO - 0.02]]) bloco(0.26, Y + PS, 0.26, CINZA, x, (Y + PS) / 2, z)
+      // janelas com grade (fotos)
+      const texGr = tex(256, (ctx, t, a) => { ctx.fillStyle = '#7d8286'; ctx.fillRect(0, 0, t, a); ctx.fillStyle = '#cfe0e6'; ctx.fillRect(12, 12, t - 24, a - 24); ctx.fillStyle = '#f2f2ee'; for (let y = 26; y < a - 14; y += 22) ctx.fillRect(12, y, t - 24, 7); ctx.fillRect(t / 2 - 4, 12, 8, a - 24) }, 1, 1, 160)
+      const jan = (x, y, z, rotY, w = 1.8, h = 1.1) => { placa(texGr, w, h, x, y, z, rotY); bloco(w + 0.16, h + 0.16, 0.06, CINZA, x - Math.sin(rotY) * 0.04, y, z - Math.cos(rotY) * 0.04).rotation.y = rotY }
+      jan(xN + 1.2, 1.7, ZO - 0.06, Math.PI)
+      jan(xN - 1.4, Y + 1.5, ZO - 0.06, Math.PI); jan(xN + 1.6, Y + 1.5, ZO - 0.06, Math.PI)
+      for (const z of [37.0, 41.0]) jan(XO + 0.06, 1.7, z, Math.PI / 2, 1.6, 0.9)
+      for (const z of [34.4, 38.6, 46.0]) jan(XO + 0.06, Y + 1.5, z, Math.PI / 2)
+      // portas: apoio na frente do prédio, banheiro na lateral, escritório no alto da escada
+      const porta = (x, y, z, rotY) => { const sx = Math.sin(rotY), sz = Math.cos(rotY); bloco(1.05, 2.2, 0.04, 0x6F757B, x + sx * 0.02, y + 1.1, z + sz * 0.02).rotation.y = rotY; bloco(0.9, 2.1, 0.04, 0xC3C7CB, x + sx * 0.06, y + 1.05, z + sz * 0.06).rotation.y = rotY }
+      porta(xN - 1.6, 0, ZO, Math.PI); porta(XO, 0, 45.6, Math.PI / 2); porta(XO, Y, 42.5, Math.PI / 2)
+      placa(texto(['Expedição'], { cor: '#1A1A1A', borda: '#9AA0A6', fundo: '#FFFFFF', tam: 60 }), 0.8, 0.26, xN + 1.2, 2.55, ZO - 0.07, Math.PI)
+      placa(texto(['Banheiro'], { cor: '#1A1A1A', borda: null, fundo: '#FFFFFF' }), 1.0, 0.32, XO + 0.07, 2.45, 45.6, Math.PI / 2)
+      rotulo(['Apoio fábrica'], xN, 2.2, ZO - 0.6, 2.6)
+      rotulo(['Banheiro'], XO + 0.8, 2.6, 46.4, 2.0)
+      // escada na lateral do prédio, do chão (perto da frente da prateleira) subindo até o patamar da porta do escritório
+      const zi = 36.4, zf = 41.6, n = 17, ps = (zf - zi) / n, dg = Y / n, xe = XO + 0.58
+      for (let i = 0; i < n; i++) bloco(1.1, 0.06, ps + 0.02, 0x6b7076, xe, dg * (i + 1) - 0.03, zi + ps * (i + 0.5))
+      const comp = Math.hypot(zf - zi, Y), ang = Math.atan2(Y, zf - zi)
+      for (const x of [XO + 0.03, XO + 1.13]) { const v = bloco(0.06, 0.25, comp, 0x4f5459, x, Y / 2, (zi + zf) / 2); v.rotation.x = -ang }
+      const cr = bloco(0.05, 0.05, comp, 0x8E9398, XO + 1.13, Y / 2 + 0.95, (zi + zf) / 2); cr.rotation.x = -ang
+      for (let i = 1; i < 4; i++) { const z = zi + (zf - zi) * i / 4; cil(0.02, 0.02, 0.95, 0x8E9398, XO + 1.13, (z - zi) * Math.tan(ang) + 0.48, z, cena, 8) }
+      bloco(1.1, 0.18, 1.8, 0x6b7076, xe, Y - 0.09, zf + 0.9, true)                                   // patamar
+      bloco(0.05, 0.05, 1.8, 0x8E9398, XO + 1.13, Y + 0.95, zf + 0.9); bloco(1.1, 0.05, 0.05, 0x8E9398, xe, Y + 0.95, zf + 1.8)
+      for (const z of [zf + 0.05, zf + 1.75]) cil(0.035, 0.035, Y - 0.18, 0x6b7076, XO + 1.08, (Y - 0.18) / 2, z, cena, 8)
+      // escritório: mesas com computador e cadeiras; banheiro no canto de baixo à esquerda
+      for (const [x, z] of [[-15.0, 34.0], [-12.3, 34.0], [-15.0, 37.3], [-12.3, 37.3], [-15.0, 40.6], [-12.3, 40.6]]) {
+        bloco(1.5, 0.05, 0.75, 0xEDEBE6, x, Y + 0.74, z)
+        for (const a of [-1, 1]) bloco(0.05, 0.72, 0.7, 0x3A3D42, x + a * 0.7, Y + 0.37, z)
+        bloco(0.55, 0.34, 0.04, 0x111111, x, Y + 1.02, z - 0.25); bloco(0.12, 0.14, 0.12, 0x333333, x, Y + 0.83, z - 0.25)
+        bloco(0.48, 0.07, 0.48, 0x222222, x, Y + 0.48, z + 0.62); bloco(0.48, 0.5, 0.06, 0x222222, x, Y + 0.76, z + 0.86)
+      }
+      bloco(0.5, 1.9, 2.4, 0x8E9398, XO - 0.3, Y + 0.95, 35.2)                                          // armário
+      const bw = 2.4, bz = 2.6
+      muroT(bw, XS + bw / 2, L - bz, 0, PS, Y + PS / 2); muroT(bz, XS + bw, L - bz / 2, Math.PI / 2, PS, Y + PS / 2)
+      caixa(0.04, 2.0, 0.8, 0xC3C7CB, XS + bw + 0.03, Y + 1.0, L - bz + 0.9)
+      cil(0.18, 0.15, 0.42, 0xF4F4F2, XS + 0.5, Y + 0.21, L - 0.6, cena, 16); bloco(0.42, 0.45, 0.18, 0xF4F4F2, XS + 0.5, Y + 0.45, L - 0.15)
+      bloco(0.5, 0.15, 0.4, 0xF4F4F2, XS + 1.6, Y + 0.85, L - 0.25)
+      rotulo(['Escritório'], xN, Y + PS + 0.9, 38.5, 3.0)
+      rotulo(['Banheiro'], XS + bw / 2, Y + PS + 0.4, L - bz / 2, 1.8)
+    }
+  }
+  const EST = new THREE.Group(); EST.name = 'estoque'
+  for (const o of [...cena.children]) if (!antesEst.has(o)) EST.add(o)
+  cena.add(EST)
+
   /* ---------- carga, nomes e escolha ---------- */
   // carga[id] = { pct, faixa ('ok'|'atencao'|'acima'|'vazia'|'fora'), livre (h), moldes } do plano do orçamento (mês ou ano escolhido)
   let carga = {}, mostrarCarga = false, mostrarNomes = true, escolhida = null
@@ -608,6 +817,8 @@ export function criarMapa(palco, opcoes = {}) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z)
   const VISTAS = {
     geral: () => [V(-10, 30, L + 16), V(W / 2, 0, L / 2 - 2)],
+    inteiro: () => [V(XS - 4, 38, L + 21), V((XS + W) / 2, 0, L / 2)],
+    estoque: () => [V(XE + 12, 27, L + 14), V((XS + XE) / 2 - 1, 0, L / 2 + 1)],
     reuniao: () => [V(16.9, 4.75, 34.2), V(8, 1.2, 12)],
     escada: () => [V(12.2, 3.7, 46.5), V(10.5, 0.8, 22)],
     ferramentaria: () => [V(10.5, 8.5, 17), V(10.5, 0.4, 3.5)],
@@ -634,7 +845,7 @@ export function criarMapa(palco, opcoes = {}) {
     }
     rotulos.forEach(r => { r.material.opacity = q ? 0.35 : 1 })
   }
-  { const [p, a] = VISTAS.geral(); camera.position.copy(p); ctl.target.copy(a) }
+  { const [p, a] = VISTAS.inteiro(); camera.position.copy(p); ctl.target.copy(a) }
 
   /* clique numa máquina */
   const raio = new THREE.Raycaster(), pt = new THREE.Vector2()
@@ -643,6 +854,7 @@ export function criarMapa(palco, opcoes = {}) {
   function acharMaq(e) {
     const r = renderer.domElement.getBoundingClientRect()
     pt.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); raio.setFromCamera(pt, camera)
+    if (FAB && !FAB.visible) return null
     const alvos = [...maquinas.values()].map(q => q.g)
     for (const hit of raio.intersectObjects(alvos, true)) { let o = hit.object; while (o && !o.userData.maq) o = o.parent; if (o && o.userData.maq) return o.userData.maq }
     return null
@@ -1032,7 +1244,7 @@ export function criarMapa(palco, opcoes = {}) {
       const v = dt * Math.max(4, camera.position.distanceTo(ctl.target) * 0.6)
       const passo = fr.multiplyScalar(((teclas.has('f') ? 1 : 0) - (teclas.has('t') ? 1 : 0)) * v).add(lado.multiplyScalar(((teclas.has('d') ? 1 : 0) - (teclas.has('e') ? 1 : 0)) * v))
       const alvo = ctl.target.clone().add(passo)
-      alvo.x = Math.max(-4, Math.min(W + 4, alvo.x)); alvo.z = Math.max(-4, Math.min(L + 4, alvo.z))
+      alvo.x = Math.max(XS - 4, Math.min(W + 4, alvo.x)); alvo.z = Math.max(-4, Math.min(L + 4, alvo.z))
       camera.position.add(alvo.clone().sub(ctl.target)); ctl.target.copy(alvo)
     }
     if (voo) {
@@ -1048,16 +1260,36 @@ export function criarMapa(palco, opcoes = {}) {
   })
   tamanho(); pintar()
 
-  function escolher(id) { escolhida = id || null; pintar(); destacar() }
+  // galpões (pedido do Chai, 04/12/2026): inteiro, só a fábrica ou só o estoque
+  let FAB = null
+  {
+    const fab = new THREE.Group(); fab.name = 'fabrica'
+    for (const o of [...cena.children]) if (o !== EST && !o.isLight && o !== sol.target && o !== foco.target) fab.add(o)
+    cena.add(fab); FAB = fab
+  }
+  let modo = 'inteiro'
+  function galpao(nome, ir = true) {
+    modo = nome === 'fabrica' || nome === 'estoque' ? nome : 'inteiro'
+    FAB.visible = modo !== 'estoque'; EST.visible = modo !== 'fabrica'
+    if (modo === 'estoque' && escolhida) escolher(null)
+    if (ir) { const [p, a] = VISTAS[modo === 'fabrica' ? 'geral' : modo](); voar(p, a) }
+  }
+  function escolher(id) { if (id && modo === 'estoque') galpao('fabrica'); escolhida = id || null; pintar(); destacar() }
   return {
+    galpao,
+    modo: () => modo,
     pintar(c) { carga = c || {}; pintar() },
     escolher,
-    vista(nome) { const [p, a] = VISTAS[nome](); voar(p, a) },
+    vista(nome) {
+      if (nome === 'geral') nome = modo === 'fabrica' ? 'geral' : modo
+      else if (modo === 'estoque') galpao('fabrica', false)
+      const [p, a] = VISTAS[nome](); voar(p, a)
+    },
     zoom,
     carga(sim) { mostrarCarga = sim; pintar() },
     nomes(sim) { mostrarNomes = sim; pintar() },
-    ponte: moverPonte,
-    avatares: verAvatares,
+    ponte(sim) { if (sim && modo === 'estoque') galpao('fabrica', false); moverPonte(sim) },
+    avatares(sim) { if (sim && modo === 'estoque') galpao('fabrica', false); verAvatares(sim) },
     fundo: destacar,
     destruir() {
       renderer.setAnimationLoop(null); obs.disconnect(); for (const [a, ev, f] of ouvintes) a.removeEventListener(ev, f)
