@@ -1226,21 +1226,45 @@ function renderEstrutura(){
   const totFalta=new Set();for(const [p] of Object.entries(E.arvore))for(const [comp] of E.arvore[p])if(!E.arvore[comp]&&!custoComp(comp))totFalta.add(comp);
   let h=`<div class="tools filtros">${selUI('est_cli',[['todos','Todos os clientes'],...listaClientesEst().map(c=>[c,c])],'Cliente')}${buscaUI('est','Produto, descrição ou cliente')}${selUI('est_falta',[['todos','Todos'],['falta','Com custo faltando'],['ok','Com custo completo']],'Custo')}<span class="small muted">${R.length} produtos faturados no ano com estrutura. <b class="txt-stop">${totFalta.size} componentes sem custo</b>: preencha nas células em vermelho. Valor digitado fica salvo.</span></div>`;
   const meses=Math.max(1,new Date().getMonth()+1);
-  h+=tabela('est',[{k:'cod',l:'Produto',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:r=>`<span title="${esc(r.desc)}">${esc(r.desc)}</span>`},{k:'cli',l:'Cliente',cls:()=>'estreita',v:r=>r.prim,f:r=>`<span class="small" title="${esc(r.cli)}">${esc(r.prim)}</span>`},{k:'q',l:'Qtd. ano',num:1,cls:()=>'estreita',f:r=>num(r.q,0)},{k:'media',l:'Média mês',num:1,cls:()=>'estreita',v:r=>r.q/meses,f:r=>num(r.q/meses,0)},{k:'custo',l:'Custo MP',num:1,f:r=>num(r.custo,2)},{k:'falta',l:'Faltam',num:1,cls:()=>'estreita',f:r=>r.falta?`<span class="pill p-stop">${r.falta}</span>`:'<span class="pill p-done">0</span>'},{k:'preco',l:'Preço',num:1,cls:()=>'estreita',v:r=>r.q?r.valor/r.q:null,f:r=>r.q?num(r.valor/r.q,2):'–'}],R,{ordem:'falta',desc:true,cls:'compacto fit',linha:r=>` class="row" data-est="${esc(r.cod)}" tabindex="0" aria-expanded="${aberto.has(r.cod)}"`,depois:r=>aberto.has(r.cod)?`<tr><td colspan="8" class="detail">${estDetalhe(r.cod,ehVaeso(cliF)||(r.clientes.length>0&&r.clientes.every(ehVaeso)))}</td></tr>`:''});
+  h+=tabela('est',[{k:'cod',l:'Produto',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:r=>`<span title="${esc(r.desc)}">${esc(r.desc)}</span>`},{k:'cli',l:'Cliente',cls:()=>'estreita',v:r=>r.prim,f:r=>`<span class="small" title="${esc(r.cli)}">${esc(r.prim)}</span>`},{k:'q',l:'Qtd. ano',num:1,cls:()=>'estreita',f:r=>num(r.q,0)},{k:'media',l:'Média mês',num:1,cls:()=>'estreita',v:r=>r.q/meses,f:r=>num(r.q/meses,0)},{k:'custo',l:'Custo MP',num:1,f:r=>num(r.custo,2)},{k:'falta',l:'Faltam',num:1,cls:()=>'estreita',f:r=>r.falta?`<span class="pill p-stop">${r.falta}</span>`:'<span class="pill p-done">0</span>'},{k:'preco',l:'Preço',num:1,cls:()=>'estreita',v:r=>r.q?r.valor/r.q:null,f:r=>r.q?num(r.valor/r.q,2):'–'}],R,{ordem:'falta',desc:true,cls:'compacto fit',linha:r=>` class="row" data-est="${esc(r.cod)}" tabindex="0" aria-expanded="${aberto.has(r.cod)}"`,depois:r=>aberto.has(r.cod)?`<tr><td colspan="8" class="detail est-det">${estDetalhe(r.cod,ehVaeso(cliF)||(r.clientes.length>0&&r.clientes.every(ehVaeso)),r)}</td></tr>`:''});
   if(E.semEstrutura?.length)h+=`<details class="small"><summary>${E.semEstrutura.length} produtos faturados como venda ou industrialização sem estrutura na planilha</summary><p>${E.semEstrutura.map(([c,d])=>`<span class="mono">${esc(c)}</span> ${esc(d)}`).join(' · ')}</p></details>`;
   box.innerHTML=h;
 }
-function estDetalhe(cod,vae=false){
-  const ls=arvoreLinhas(cod,0,1,[],new Set([cod]),vae);const tot=custoPeca(cod,new Set(),vae);
-  return `<div class="inner"><table><thead><tr><th>Nível</th><th>Componente</th><th>Descrição</th><th class="num">Qtd. por peça (com perda)</th><th class="num">Custo unitário</th><th>Última compra</th><th class="num">Custo por peça</th></tr></thead><tbody>${ls.map(l=>{
-    const ind=`style="padding-left:${10+l.nivel*18}px"`;
-    let cel;
-    if(l.temE)cel=`<span class="muted small">soma da estrutura</span> ${num(l.custo,2)}`;
-    else if(l.zv)cel=`<span class="pill p-info" title="Caixa e master não têm custo nos produtos da Vaeso">Vaeso</span> 0,00`;
-    else{const v=l.c?l.c.v:'';const man=l.c?.origem==='manual';cel=`<input class="custo ${l.c?'':'falta'} ${man?'manual':''}" type="text" inputmode="decimal" data-custo="${esc(l.comp)}" value="${v===''?'':num(v,2)}" placeholder="preencher" aria-label="Custo unitário de ${esc(l.comp)}">`}
-    const info=l.c?.origem==='compra'?`${dt(l.c.info.data)} · NF ${esc(l.c.info.doc)} · ${esc(l.c.info.um)}`:l.c?.origem==='manual'?`<span class="pill p-info">Manual</span> ${dt(String(l.c.info.em||'').slice(0,10))}`:l.temE?'':'<span class="txt-stop small">Sem compra na planilha</span>';
-    return `<tr class="${!l.temE&&!l.c&&!l.zv?'linha-falta':''}"><td ${ind}>${l.nivel+1}</td><td class="mono">${esc(l.comp)}${l.temE?' <span class="pill p-open">estrutura</span>':''}</td><td>${esc(l.desc)}</td><td class="num">${num(l.q,6)}</td><td class="num">${cel}</td><td class="small">${info}</td><td class="num">${l.custo===null?'–':num(l.q*l.custo,2)}</td></tr>`}).join('')}<tr class="tot"><td colspan="6"><b>Custo MP por peça</b>${tot.falta?` <span class="pill p-stop">${tot.falta} sem custo</span>`:''}</td><td class="num"><b>${num(tot.v,2)}</b></td></tr></tbody></table></div><p class="small muted">Custo de compra da última NF na aba ENTRADAS (por data de digitação): valor sem IPI, menos ICMS, PIS 1,65% e COFINS 7,6%. Componente com estrutura própria soma os custos dele. Perda da estrutura já aplicada na quantidade.</p>`;
-}
+/* Estrutura do produto (pedido do Chai, 04/12/2026, modelo do anexo com a identidade da PKS): cartões no topo, tabela com cabeçalho grafite,
+   nível 0 = produto acabado, 1 = componente direto (injetado, comprado), 2 = matéria-prima do injetado...; código e descrição recuam pelo nível.
+   Componente com estrutura abre e fecha (seta). Quantidade e custo por 1 peça do produto acabado; MP em gramas. */
+const EST_TIPO=(c,temE)=>{if(temE)return ['Injetado','est-b-inj'];const d=descDe(c),u=umDe(c);if(u==='KG'||(!u&&/^701/.test(c)))return ['Matéria-prima','est-b-mp'];if(EMB_RE.test(d))return ['Embalagem','est-b-emb'];return ['Comprado','est-b-comp']};
+function estQtd(c,q){const u=umDe(c);if(u==='KG'||(!u&&/^701/.test(c)))return num(q*1000)+' <small>g</small>';return num(q)+' <small>'+esc((u||'un').toLowerCase())+'</small>'}
+function estDetalhe(cod,vae=false,r=null){
+  const E=M.dados.estruturas,tot=custoPeca(cod,new Set(),vae),fech=ui('est_fech',()=>new Set());
+  const rows=[];
+  const anda=(c,nivel,mult,path,vis)=>{(E.arvore[c]||[]).forEach(([comp,q,perda],i)=>{const qq=q*(1+(perda||0)/100)*mult,temE=!!E.arvore[comp],key=path+'/'+i;
+    const zv=!temE&&vae&&zeraVaeso(comp),k=temE?null:custoComp(comp),cp=temE?custoPeca(comp,new Set(),vae):null;
+    const unit=temE?cp.v:zv?0:(k?k.v:null);
+    rows.push({nivel,key,comp,desc:descDe(comp),q:qq,temE,zv,c:k,unit,falta:temE?cp.falta:zv?0:(k?0:1),perda});
+    if(temE&&!vis.has(comp)){const nv=new Set(vis);nv.add(comp);anda(comp,nivel+1,qq,key,nv)}})};
+  anda(cod,1,1,cod,new Set([cod]));
+  const vis=rows.filter(x=>![...fech].some(f=>x.key.startsWith(f+'/')));
+  const niveis=rows.reduce((m,x)=>Math.max(m,x.nivel),0),faltam=rows.filter(x=>!x.temE&&x.falta).length;
+  const pct=v=>tot.v?(v/tot.v*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'–';
+  const ico={cx:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',cam:'<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',bar:'<path d="M5 20V10M12 20V4M19 20v-7"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8"/>'};
+  const card=(i,t,v,cls='')=>`<div class="est-card ${cls}"><span class="est-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${ico[i]}</svg></span><div><span>${t}</span><b>${v}</b></div></div>`;
+  let h=`<div class="est-in"><div class="est-topo"><div class="est-card est-card-prod"><span class="est-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${ico.cx}</svg></span><div><span>Produto acabado</span><b>${esc(cod)}</b></div><div class="est-sep"></div><div class="est-cresce"><span>Descrição</span><b>${esc(descDe(cod))}</b></div></div>
+    ${card('cam','Níveis',n0(niveis))}${card('bar','Qtd. ano',r?n0(r.q):'–')}${card('calc','Custo MP por peça','R$ '+brl(tot.v))}
+    <div class="est-sit ${faltam?'est-sit-falta':''}">${faltam?`<b>${faltam}</b> sem custo`:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg> Custo completo'}</div></div>`;
+  h+=`<div class="est-tab-box"><table class="est-tab"><thead><tr><th class="est-niv">Nível</th><th>Código</th><th>Componente / Descrição</th><th class="num">Qtd. por peça</th><th class="num">% no custo</th><th class="num">Custo unit. (R$)</th><th class="num">Custo total (R$)</th><th>Última compra</th></tr></thead><tbody>
+    <tr class="est-n0"><td class="est-niv"><span class="est-nv">0</span></td><td class="est-cod"><b>${esc(cod)}</b></td><td class="est-desc"><b>${esc(descDe(cod))}</b> <span class="est-b est-b-pa">Produto acabado</span></td><td class="num"><b>1</b> <small>un</small></td><td class="num"><b>100,00%</b></td><td class="num">–</td><td class="num"><b>${brl(tot.v)}</b></td><td></td></tr>
+    ${vis.map(l=>{const ind=`style="padding-left:${12+(l.nivel)*22}px"`,[bt,bc]=EST_TIPO(l.comp,l.temE),fe=fech.has(l.key);
+      let cel;if(l.temE)cel=brl(l.unit);else if(l.zv)cel=`<span class="pill p-info" title="Caixa e master não têm custo nos produtos da Vaeso">Vaeso</span> 0,00`;
+      else{const v=l.c?l.c.v:'',man=l.c?.origem==='manual';cel=`<input class="custo ${l.c?'':'falta'} ${man?'manual':''}" type="text" inputmode="decimal" data-custo="${esc(l.comp)}" value="${v===''?'':num(v,2)}" placeholder="preencher" aria-label="Custo unitário de ${esc(l.comp)}">`}
+      const info=l.c?.origem==='compra'?`${dt(l.c.info.data)}<br>NF ${esc(l.c.info.doc)}`:l.c?.origem==='manual'?`<span class="pill p-info">Manual</span> ${dt(String(l.c.info.em||'').slice(0,10))}`:l.temE?'<span class="muted">soma da estrutura</span>':l.zv?'':'<span class="txt-stop">Sem compra</span>';
+      const ct=l.unit==null?null:l.q*l.unit;
+      return `<tr class="est-n${Math.min(l.nivel,3)} ${!l.temE&&!l.c&&!l.zv?'linha-falta':''}"><td class="est-niv">${l.temE?`<button type="button" class="est-seta" data-estfech="${esc(l.key)}" aria-expanded="${!fe}" aria-label="${fe?'Abrir':'Fechar'} ${esc(l.comp)}">${fe?'›':'⌄'}</button>`:''}<span class="est-nv">${l.nivel}</span></td>
+        <td class="est-cod" ${ind}>${esc(l.comp)}</td><td class="est-desc" ${ind}>${esc(l.desc)} <span class="est-b ${bc}">${bt}</span></td>
+        <td class="num">${estQtd(l.comp,l.q)}</td><td class="num">${ct==null?'–':pct(ct)}</td><td class="num">${cel}</td><td class="num">${ct==null?'–':brl(ct)}</td><td class="small est-ult">${info}</td></tr>`}).join('')}</tbody></table>
+    <div class="est-rodape"><span>Total de itens: <b>${rows.length}</b></span><span>Níveis: <b>${niveis}</b></span>${faltam?`<span class="txt-stop">${faltam} sem custo: preencha nas células em vermelho</span>`:''}<span class="est-rod-tot">Custo MP por peça: <b>R$ ${brl(tot.v)}</b></span></div></div>
+    <p class="small muted">Quantidade e custo por 1 peça do produto acabado, com a perda da estrutura. Custo de compra da última NF na aba ENTRADAS (por data de digitação): valor sem IPI, menos ICMS, PIS 1,65% e COFINS 7,6%. Componente com estrutura própria soma os custos dele.</p>`;
+  return h+'</div>'}
 
 /* ---------- Roteiro ---------- */
 /* Clientes de cada produto: os do produto faturado e, descendo a estrutura, os dos produtos que usam o componente. */
@@ -1697,6 +1721,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#cnfPrint')){window.print();return}
   const fe2=t.closest('[data-fpest]');if(fe2){M._levar={b_est:fe2.dataset.fpest};location.hash='#estrutura';return}
   const fo=t.closest('[data-fpopen]');if(fo){const s=ui('fp_open',()=>new Set());const k=fo.dataset.fpopen;umaSo(s,k);rerender();return}
+  const ef=t.closest('[data-estfech]');if(ef){const s=ui('est_fech',()=>new Set()),k=ef.dataset.estfech;s.has(k)?s.delete(k):s.add(k);rerender();return}
   const er=t.closest('tr[data-est]');if(er){const s=ui('est_open',()=>new Set());const k=er.dataset.est;umaSo(s,k);rerender();return}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.atual==='fpvenda'&&M.ui.fpv_q){fpvFecha();return}if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('tr[data-est],tr[data-nfopen],tr[data-fatnota],tr[data-estq],[data-fatbar],[data-vxord],tr[data-vxfim],[data-fpopen],[data-cnfopen],td[data-fpvq]')){e.preventDefault();e.target.click()}});
