@@ -61,6 +61,7 @@ async function inicia(){
   if(liberadas.includes('pcp')){db.collection('vaeso_ops').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());ST.ops=o;if(['pcp','inicio'].includes(ST.tela))desenha()},()=>{ST.ops={};desenha()});
     ST.db=db;
     db.collection('vaeso_prod').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());ST.prods=o;if(ST.tela==='pcp')desenha()},()=>{});
+    db.collection('pcp_op').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());ST.opPks=o;if(['pcp','inicio'].includes(ST.tela))desenha()},()=>{});
     db.collection('pcp_linhas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());ST.marcas=o;if(['pcp','inicio'].includes(ST.tela))desenha()},()=>{});
     db.doc('meta/vaeso_sync').onSnapshot(s=>{ST.sync=s.exists?s.data():null;if(ST.tela==='pcp')desenha()},()=>{})}
   addEventListener('hashchange',rota);rota();
@@ -91,7 +92,7 @@ function mostraAba(){const n=document.querySelector('.abas'),a=n?.querySelector(
 function telaInicio(){
   const box=$('tela');const linha={};
   const fj=ST.dados.fatJ;if(fj&&ST.abas.includes('faturamento')){const B=fatBase();linha.faturamento=`${brl0(B.porMes.get(HOJE.slice(0,7))||0)} em ${MESES[+HOJE.slice(5,7)-1].toLowerCase()}`}
-  if(ST.ops){const ab=PCP.montar(ST.ops,ST.prods,ST.marcas).filter(o=>o.abertas.length);const at=ab.filter(o=>o.prevista&&o.prevista<HOJE).length;linha.pcp=`${pl(ab.length,'ordem aberta','ordens abertas')}${at?` · ${at} atrasada${at>1?'s':''}`:''}`}
+  if(ST.ops){const ab=PCP.montar(ST.ops,ST.prods,ST.marcas,ST.opPks).filter(o=>o.abertas.length);const at=ab.filter(o=>o.prevista&&o.prevista<HOJE).length;linha.pcp=`${pl(ab.length,'ordem aberta','ordens abertas')}${at?` · ${at} atrasada${at>1?'s':''}`:''}`}
   const hr=new Date().getHours();
   box.innerHTML=topo(false)+`<section class="ola"><span class="olho">Visão geral</span><h1>${hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite'}${ST.nome?', '+esc(ST.nome):''}</h1><p>Acesse seus indicadores e operações.</p></section>
   <div class="blocos">${TELAS.filter(t=>ST.abas.includes(t[0])).map(([k,t,d,,ic])=>`<a class="bloco" href="#${k}"><span class="bola">${svg(ic)}</span><span class="bt-t"><b>${t}</b>${svg('seta','chev')}</span><small>${d}</small>${linha[k]?`<em>${esc(linha[k])}</em>`:''}</a>`).join('')}</div>
@@ -224,7 +225,7 @@ function quadroProduzidos(){
 function telaPcp(){
   const box=$('tela');
   if(!ST.ops){box.innerHTML=topo(false)+esperando('Carregando as ordens de produção…');return}
-  const p=ST.pcp,O=PCP.montar(ST.ops,ST.prods,ST.marcas).filter(o=>o.status!=='cancelada');
+  const p=ST.pcp,O=PCP.montar(ST.ops,ST.prods,ST.marcas,ST.opPks).filter(o=>o.status!=='cancelada');
   const ab=O.filter(o=>o.status==='aberta'&&(o.abertas.length||o.encerrar)).sort((a,b)=>(a.prevista||'9').localeCompare(b.prevista||'9'));
   const comLinha=ab.filter(o=>o.abertas.length),linAb=ab.flatMap(o=>o.abertas);
   const fin=O.filter(o=>o.finalizadas.length).sort((a,b)=>{const u=o=>o.finalizadas.reduce((m,r)=>r.em>m?r.em:m,'')||o.prevista;return u(b).localeCompare(u(a))});
@@ -236,12 +237,13 @@ function telaPcp(){
   <div class="seg largo" role="group" aria-label="Situação">${[['abertas','Em aberto',linAb.length],['finalizadas','Finalizadas',nFin]].map(([k,l,n])=>`<button type="button" data-paba="${k}" aria-pressed="${p.aba===k}">${l} ${n0(n)}</button>`).join('')}</div>
   ${p.msg?`<p class="aviso${p.msgErro?' erro':''}" role="status">${esc(p.msg)}</p>`:''}`;
   const lista=(p.aba==='abertas'?ab:fin).filter(o=>PCP.casa(o,p.q,p.aba==='abertas'?o.abertas:o.finalizadas));
-  h+=`<label class="busca">${svg('lupa')}<input type="search" id="pcpQ" placeholder="Ordem, código ou descrição" autocomplete="off" value="${esc(p.q)}" aria-label="Buscar por número da ordem, código ou descrição do produto"></label>`;
+  h+=`<label class="busca">${svg('lupa')}<input type="search" id="pcpQ" placeholder="Ordem, OP, código ou descrição" autocomplete="off" value="${esc(p.q)}" aria-label="Buscar por número da ordem, OP da PKS, código ou descrição do produto"></label>`;
   if(lista.length)h+='<ul class="ordens">';
   for(const o of lista){const aberto=p.aberta===o.id,late=p.aba==='abertas'&&o.prevista&&o.prevista<HOJE,L=p.aba==='abertas'?o.abertas:o.finalizadas;
     h+=`<li class="${aberto?'aberta':''}"><button type="button" class="ordem" data-ord="${esc(o.id)}" aria-expanded="${aberto}"><span class="on"><b>${esc(o.numero)}</b>${o.prevista?`<small class="${late?'neg':''}">${late?'atrasada · ':''}prevista ${ddmm(o.prevista)}</small>`:''}${L.some(r=>r.pendente)?'<small class="neg">apontamento a enviar</small>':''}${p.aba==='abertas'&&o.encerrar?'<small class="neg">falta encerrar a ordem</small>':''}</span>${svg('seta','chev')}</button>
     ${aberto?`<div class="prods">${L.map(linhaPcp).join('')}${p.aba==='abertas'&&o.encerrar?`<p class="mudo">Todas as linhas foram finalizadas, mas a ordem continua aberta na Vaeso.</p><button type="button" class="ac prim" data-encoc="${esc(o.id)}" ${p.ocup?'disabled':''}>Encerrar ${esc(o.numero)}</button>`:''}</div>`:''}</li>`}
-  if(lista.length)h+='</ul>';else h+=esperando(p.q?'Nenhuma ordem com essa busca.':p.aba==='abertas'?'Nenhuma linha em aberto.':'Nenhuma linha finalizada.');
+  if(lista.length)h+='</ul>';else if(p.q&&(p.aba==='abertas'?fin:ab).some(o=>PCP.casa(o,p.q,p.aba==='abertas'?o.finalizadas:o.abertas))){const outra=p.aba==='abertas'?'finalizadas':'abertas';h+=`<p class="aviso" role="status">Nada ${p.aba==='abertas'?'em aberto':'finalizado'} com essa busca, mas tem ${outra==='abertas'?'em aberto':'em Finalizadas'}.</p><button type="button" class="ac" data-paba="${outra}">Ver ${outra==='abertas'?'Em aberto':'Finalizadas'}</button>`}
+  else h+=esperando(p.q?'Nenhuma ordem com essa busca.':p.aba==='abertas'?'Nenhuma linha em aberto.':'Nenhuma linha finalizada.');
   const ae=document.activeElement,naBusca=ae?.id==='pcpQ',pos=naBusca?ae.selectionStart:0;
   const foco=document.activeElement?.id==='apQtd';
   box.innerHTML=h;
@@ -264,9 +266,9 @@ function painelAp(r,a){
     ${a.erro?`<p class="aviso erro" role="alert">${esc(a.erro)}</p>`:''}
     <div class="acoes">${r.prod!==null?`<button type="button" class="ac" data-desf ${o}>Desfazer apontamento</button>`:''}<button type="button" class="ac" data-apfecha ${o}>Fechar</button></div></div>`;
 }
-const linhas=()=>PCP.montar(ST.ops,ST.prods,ST.marcas).flatMap(o=>o.itens);
-const ordemDe=id=>PCP.montar(ST.ops,ST.prods,ST.marcas).find(o=>o.id===String(id));
-async function relerPcp(){for(const [c,k] of [['vaeso_ops','ops'],['vaeso_prod','prods'],['pcp_linhas','marcas']]){const s=await ST.db.collection(c).get();const o={};s.docs.forEach(d=>o[d.id]=d.data());ST[k]=o}}
+const linhas=()=>PCP.montar(ST.ops,ST.prods,ST.marcas,ST.opPks).flatMap(o=>o.itens);
+const ordemDe=id=>PCP.montar(ST.ops,ST.prods,ST.marcas,ST.opPks).find(o=>o.id===String(id));
+async function relerPcp(){for(const [c,k] of [['vaeso_ops','ops'],['vaeso_prod','prods'],['pcp_linhas','marcas'],['pcp_op','opPks']]){const s=await ST.db.collection(c).get();const o={};s.docs.forEach(d=>o[d.id]=d.data());ST[k]=o}}
 function avisa(m,erro){ST.pcp.msg=m;ST.pcp.msgErro=!!erro}
 /* Encerra a ordem na Vaeso quando todas as linhas acabaram e alguma ficou a menos */
 async function encerraOrdem(id){const o=ordemDe(id);if(!o?.encerrar)return false;await window.pksFuncao('pks-vaeso',{acao:'encerrar',op_id:o.op_id});return true}

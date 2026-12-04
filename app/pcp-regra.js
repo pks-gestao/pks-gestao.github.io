@@ -23,11 +23,12 @@ function situacaoLinha(item,marca,ordemAberta){
   if(p.conferencia==='igual'||p.conferencia==='mais'||+p.qtd>=pedidoInteiro(item.qtd))return 'finalizada';
   return marca&&marca.encerrada&&+marca.qtd===+p.qtd?'finalizada':'aberta';
 }
-function montar(ops,prods,marcas){
+/* opPks (04/12/2026): OP da PKS amarrada na PKS (pcp_op/<oc>|<produto_id>), vale sobre o op_pks que vem da Vaeso, como no site. */
+function montar(ops,prods,marcas,opPks){
   return Object.values(ops||{}).map(o=>{
     const aberta=o.status==='aberta';
     const itens=(o.itens||[]).map(it=>{const k=o.id+'|'+it.produto_id,env=(prods||{})[k],p=it.produzido||null,marca=(marcas||{})[k];
-      return {k,op_id:o.id,produto_id:it.produto_id,oc:vxNumero(o),sku:it.sku||'',desc:it.descricao||'',op:it.op_pks||'',qtd:+it.qtd||0,ent:+it.entregue||0,
+      return {k,op_id:o.id,produto_id:it.produto_id,oc:vxNumero(o),sku:it.sku||'',desc:it.descricao||'',op:(opPks||{})[k]?.op||it.op_pks||'',qtd:+it.qtd||0,ent:+it.entregue||0,
         prod:p?+p.qtd||0:null,em:p?.em||'',por:p?.por||'',ordemAberta:aberta,sit:situacaoLinha(it,marca,aberta),
         manual:!!marca?.semApontar,marcada:!!(marca?.semApontar||p&&marca&&marca.encerrada&&+marca.qtd===+p.qtd),pendente:env&&env.envio==='pendente'?env:null}});
     const ped=itens.reduce((a,r)=>a+r.qtd,0),feito=itens.reduce((a,r)=>a+(r.prod||0),0);
