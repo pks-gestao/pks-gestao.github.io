@@ -1448,10 +1448,14 @@ function prgProdutos(){if(M._prgP)return M._prgP;const E=M.dados.estruturas;
 const prgEhMp=l=>{const u=umDe(l.mp)||umDe(l.c);return u?u==='KG':/^701/.test(String(l.mp))};
 /* Cálculo por peça do produto: matéria-prima em kg (folhas KG da estrutura) e horas de cada peça injetada. */
 function prgCalc(cod){M._prg=M._prg||{};if(M._prg[cod])return M._prg[cod];
-  const f=ficha(cod,false),mps=[];
-  for(const g of f.grupos)for(const l of g.linhas)if(prgEhMp(l))mps.push({item:g.cod===l.c?descDe(cod):g.item,cod:l.mp,desc:descDe(l.mp),kg:l.q});
+  const f=ficha(cod,false),mps=[],E=M.dados.estruturas,mpOv=(M.form[cod]||{}).mp||{};
+  /* cada MP fica com a peça que a usa diretamente (a sobretampa dentro do conjunto da tampa tem a dela), com a perda */
+  const anda=(c,mult,vis)=>{for(const [x,q,pr] of E.arvore[c]||[]){const qq=q*(1+(pr||0)/100)*mult;
+    if(E.arvore[x]&&!vis.has(x)){const nv=new Set(vis);nv.add(x);anda(x,qq,nv)}
+    else{const mp=mpOv[c+'>'+x]||x;if(prgEhMp({mp,c:x}))mps.push({item:descDe(c),peca:c,cod:mp,desc:descDe(mp),kg:qq})}}};
+  anda(cod,1,new Set([cod]));
   const inj=formacao(cod,false).inj.filter(r=>r.injeta).map(r=>({peca:r.peca,desc:r.desc,mult:r.mult,molde:r.molde||'',inj:procDe(r.peca)?.inj||'',cav:r.cav,ciclo:r.ciclo,ph:r.ph,h:r.h}));
-  return M._prg[cod]={mps,inj,pcsPallet:f.pcsPallet,hPc:inj.reduce((a,r)=>a+r.h,0)}}
+  return M._prg[cod]={mps,inj,pcsCx:f.pcsCx,pcsPallet:f.pcsPallet,hPc:inj.reduce((a,r)=>a+r.h,0)}}
 const prgQ=()=>ui('prg_q',()=>({}));
 /* Fora de linha (Cadastros › Produtos) não aparece na Programação (pedido do Chai, 04/12/2026) */
 const prgAtivos=()=>prgProdutos().filter(p=>linhaProd(p.cod)!=='fora');
@@ -1473,7 +1477,10 @@ function renderPcpProg(){
   if(!M.dados.estruturas||!rotLinhas()){box.innerHTML=esperando('Carregando estruturas e roteiro…');Promise.all([carregar('estruturas'),carregar('roteiro')]).then(renderPcpProg).catch(()=>box.innerHTML=esperando('Não foi possível carregar estruturas e roteiro.'));return}
   const tela=ui('prg_tela','prog'),atuais=prgItensAtuais();
   const nav=`<nav class="nfa-tabs vx-telas" aria-label="Telas da programação">${[['prog','Programação'],['nec','Necessidades produção']].map(([k,l])=>`<button data-uiset="prg_tela" data-v="${k}" aria-pressed="${tela===k}">${l}${k==='nec'&&atuais.length?` <span class="vx-romn" title="Itens programados">${atuais.length}</span>`:''}</button>`).join('')}</nav>`;
-  box.innerHTML=nav+(tela==='nec'?prgTelaNec(atuais):prgTelaProg(atuais));
+  M._prgModal='';box.innerHTML=nav+(tela==='nec'?prgTelaNec(atuais):prgTelaProg(atuais));
+  /* a janela do cálculo fica no body: dentro da tela, um ancestral com transform prende o position:fixed */
+  let mb=$('prgModalBox');if(!mb){mb=document.createElement('div');mb.id='prgModalBox';document.body.appendChild(mb)}mb.innerHTML=M._prgModal||'';
+  const md=mb.querySelector('.prg-modal');if(md&&!md.contains(document.activeElement))md.querySelector('.prg-modal-x')?.focus();
 }
 function prgTelaProg(atuais){
   const Q=prgQ(),cli=ui('prg_cli','vaeso'),vis=ui('prg_vis','todos'),q=ui('b_prg',''),ab=ui('prg_ab','');
@@ -1490,23 +1497,42 @@ function prgTelaProg(atuais){
     ${buscaUI('prg','SKU, tipo ou descrição')}
     <div class="prg-bts"><button type="button" class="bt" data-prg="limpar" ${atuais.length?'':'disabled'}>Limpar</button><button type="button" class="bt" data-prg="csv">Baixar Excel</button><button type="button" class="bt bt-red" data-uiset="prg_tela" data-v="nec" ${atuais.length?'':'disabled'}>Ver necessidades</button></div></div>`;
   if(!L.length)return h+esperando(vis==='prog'?'Nenhum item programado. Digite a quantidade na lista Todos.':'Nenhum produto com esse filtro.');
-  const ncol=7+tipos.length;
-  h+=`<section class="nfa-painel prg-painel"><div class="scroll"><table class="compacto prg-tab"><thead><tr><th rowspan="2">Tipo</th><th rowspan="2">SKU</th><th rowspan="2">Descrição</th><th rowspan="2" class="num">Quantidade</th><th rowspan="2" class="num">Pal.</th>${tipos.length?`<th colspan="${tipos.length}" class="prg-mpcab">Consumo MP (kg)</th>`:''}<th rowspan="2" class="num">Horas</th><th rowspan="2"></th></tr><tr>${tipos.map(t=>`<th class="num prg-mp">${esc(t)}</th>`).join('')}</tr></thead><tbody>${L.map(p=>{
+  /* Visual da Programação do Gestão Vaeso (pedido do Chai, 04/12/2026), nas cores da PKS: SKU, Descrição e Quantidade ordenam pelo cabeçalho. */
+  const ord=ui('prg_ord','sku'),dir=ui('prg_dir','asc'),sg=dir==='asc'?1:-1;
+  const Lo=[...L].sort((a,b)=>sg*(ord==='desc'?COLL.compare(a.desc,b.desc):ord==='qtd'?((+Q[a.cod]||0)-(+Q[b.cod]||0))||fpvOrdem(a,b):fpvOrdem(a,b)));
+  const thO=(k,l,cls='')=>`<th rowspan="2" class="prg-ord ${cls}" data-prgord="${k}" aria-sort="${ord===k?(dir==='asc'?'ascending':'descending'):'none'}">${l}${ord===k?(dir==='asc'?' ▲':' ▼'):''}</th>`;
+  h+=`<section class="nfa-painel prg-painel"><div class="scroll"><table class="prg-tab"><thead><tr><th rowspan="2">Tipo</th>${thO('sku','SKU')}${thO('desc','Descrição')}${thO('qtd','Quantidade','num')}<th rowspan="2" class="num prg-quebra">% Pallet</th>${tipos.length?`<th colspan="${tipos.length}" class="prg-mpcab">Consumo MP (kg)</th>`:''}<th rowspan="2" class="num prg-quebra">Horas máquina</th><th rowspan="2"></th></tr><tr>${tipos.map(t=>`<th class="num prg-mp">${esc(t)}</th>`).join('')}</tr></thead><tbody>${Lo.map(p=>{
     const c=prgCalc(p.cod),qq=+Q[p.cod]||0,porT={};for(const m of c.mps){const t=prgTipo(m.cod);porT[t]=(porT[t]||0)+m.kg*qq}
     const aviso=!c.mps.length?' <span class="pill p-warn" title="Estrutura sem matéria-prima em kg">sem MP</span>':!c.inj.length?' <span class="pill p-warn" title="Sem roteiro de injeção">sem roteiro</span>':'';
-    const aberto=ab===p.cod;
-    return `<tr class="${qq>0?'prg-on':''}"><td>${p.tipo?`<span class="pill prg-tp">${esc(p.tipo)}</span>`:''}</td><td class="mono">${esc(p.cod)}</td><td class="prg-desc"><span title="${esc(p.desc)}">${esc(p.desc)}</span>${aviso}</td>
+    return `<tr class="${qq>0?'prg-on':''}"><td class="prg-tipo">${esc(p.tipo||'–')}</td><td class="prg-sku">${esc(p.cod)}</td><td class="prg-desc"><span title="${esc(p.desc)}">${esc(p.desc)}</span>${aviso}</td>
       <td class="num"><input class="prg-q" id="prgq_${esc(p.cod)}" data-prgq="${esc(p.cod)}" inputmode="numeric" autocomplete="off" value="${qq?n0(qq):''}" placeholder="0" aria-label="Quantidade de ${esc(p.cod)}"></td>
-      <td class="num">${qq&&c.pcsPallet?n1(qq/c.pcsPallet):vz}</td>${tipos.map(t=>`<td class="num prg-mp">${qq&&porT[t]?num(porT[t]):vz}</td>`).join('')}<td class="num">${qq&&c.hPc?n1(c.hPc*qq):vz}</td>
-      <td><button type="button" class="bt prg-ver" data-uiset="prg_ab" data-v="${aberto?'':esc(p.cod)}" aria-expanded="${aberto}">${aberto?'fechar':'ver cálculo'}</button></td></tr>${aberto?`<tr class="prg-det"><td colspan="${ncol}">${prgDetalhe(c,qq)}</td></tr>`:''}`}).join('')}</tbody></table></div></section>`;
+      <td class="num">${c.pcsPallet?n1(qq/c.pcsPallet*100):vz}</td>${tipos.map(t=>`<td class="num prg-mp">${qq&&porT[t]?num(porT[t]):vz}</td>`).join('')}<td class="num">${c.hPc?n1(c.hPc*qq):vz}</td>
+      <td class="prg-acao"><button type="button" class="prg-ver" data-uiset="prg_ab" data-v="${esc(p.cod)}">ver cálculo</button></td></tr>`}).join('')}</tbody></table></div></section>`;
+  M._prgModal='';if(ab){const p=prgAtivos().find(x=>x.cod===ab);if(p)M._prgModal=prgModal(p,+Q[p.cod]||0)}
   return h}
-function prgDetalhe(c,qq){const qn=qq||1,base=qq?` <span class="muted small">(${n0(qq)} peças)</span>`:' <span class="muted small">(por 1 peça)</span>';
-  let h=`<div class="prg-calc"><div><h4>Matéria-prima${base}</h4>`;
-  h+=c.mps.length?`<table class="compacto fit"><thead><tr><th>Peça</th><th>MP</th><th>Descrição</th><th>Tipo</th><th class="num">g/pç</th><th class="num">kg</th></tr></thead><tbody>${c.mps.map(m=>`<tr><td class="trunca"><span title="${esc(m.item)}">${esc(m.item)}</span></td><td class="mono">${esc(m.cod)}</td><td class="trunca"><span title="${esc(m.desc)}">${esc(m.desc)}</span></td><td>${esc(prgTipo(m.cod))}</td><td class="num">${num(m.kg*1000)}</td><td class="num">${num(m.kg*qn)}</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">A estrutura não tem matéria-prima em kg.</p>';
-  h+=`</div><div><h4>Injeção${base}</h4>`;
-  h+=c.inj.length?`<table class="compacto fit"><thead><tr><th>Peça</th><th>Molde</th><th>Injetora</th><th class="num">Cav.</th><th class="num">Ciclo (s)</th><th class="num">Pç/h</th><th class="num">Horas</th></tr></thead><tbody>${c.inj.map(r=>`<tr><td class="mono" title="${esc(r.desc)}">${esc(r.peca)}</td><td>${esc(r.molde||'–')}</td><td>${esc(r.inj||'–')}</td><td class="num">${r.cav!=null&&r.cav!==''?n0(r.cav):'–'}</td><td class="num">${r.ciclo!=null&&r.ciclo!==''?num(r.ciclo):'–'}</td><td class="num">${r.ph?n0(r.ph):'–'}</td><td class="num">${num(r.h*qn)}</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">Sem roteiro de injeção para as peças deste produto.</p>';
-  h+=`</div></div><p class="small muted">Pallets: ${c.pcsPallet?n0(c.pcsPallet)+' pç/pallet (Formação de preço: pçs/cx × cxs/pallet)':'sem pçs/pallet na Formação de preço (pçs/cx e cxs/pallet)'}.</p>`;
-  return h}
+/* Janela do cálculo (como a do Gestão Vaeso): uma linha por peça com a MP dela, peso, consumo, R$/kg, custo e injeção; masters juntos no fim. */
+function prgModal(p,qq){const c=prgCalc(p.cod),qn=qq||1,f2=v=>v==null?'—':num(v),RS=v=>v==null?'—':'R$ '+brl(v);
+  const kgV=cod=>{const k=custoComp(cod);return k?k.v:null};
+  const ehMaster=m=>prgTipo(m.cod)==='MASTER';
+  const pecas=[];const pz=k=>{let o=pecas.find(x=>x.peca===k);if(!o){o={peca:k,mps:[],inj:c.inj.find(r=>String(r.peca)===String(k))||null};pecas.push(o)}return o};
+  for(const m of c.mps)if(!ehMaster(m))pz(m.peca).mps.push(m);
+  for(const r of c.inj)pz(r.peca);
+  const mast=new Map();for(const m of c.mps)if(ehMaster(m)){const o=mast.get(m.cod)||{...m,kg:0};o.kg+=m.kg;mast.set(m.cod,o)}
+  const linhas=[];let tot=0,totH=0;
+  const lin=(comp,m,inj,primeira)=>{const g=m?m.kg*1000:null,cons=m?m.kg*qn:null,rk=m?kgV(m.cod):null,cu=cons!=null&&rk!=null?cons*rk:null;if(cu)tot+=cu;
+    const hh=inj&&primeira?inj.h*qn:null;if(hh)totH+=hh;
+    linhas.push(`<tr><td>${esc(comp)}</td><td>${m?esc(prgTipo(m.cod)):'—'}</td><td class="num">${f2(g)}</td><td class="num">${f2(cons)}</td><td class="num">${rk==null?'—':num(rk)}</td><td class="num">${RS(cu)}</td>
+      <td class="num">${inj&&primeira&&inj.cav!=null&&inj.cav!==''?n0(inj.cav):'—'}</td><td class="num">${inj&&primeira&&inj.ciclo!=null&&inj.ciclo!==''?n1(inj.ciclo):'—'}</td><td class="num">${inj&&primeira&&inj.ph?n0(inj.ph):'—'}</td><td class="num">${hh!=null?n1(hh):'—'}</td></tr>`)};
+  for(const o of pecas){const nome=String(o.peca)===String(p.cod)?descDe(p.cod):descDe(o.peca);
+    if(!o.mps.length)lin(nome,null,o.inj,true);else o.mps.forEach((m,i)=>lin(nome,m,o.inj,i===0))}
+  for(const m of mast.values())lin('Master',m,null,false);
+  const sug=c.pcsCx&&qq?Math.ceil(qq/c.pcsCx)*c.pcsCx:null;
+  return `<div class="prg-modal-fundo" data-prgfecha><div class="prg-modal" role="dialog" aria-modal="true" aria-labelledby="prgModalT">
+    <button type="button" class="prg-modal-x" data-prgfecha aria-label="Fechar">×</button>
+    <h2 id="prgModalT">Cálculo — ${esc(p.cod)} (${esc(p.desc)})</h2>
+    <p class="prg-modal-res">Quantidade programada: <b>${n0(qq)}</b> · Sugerida (caixas completas): <b>${sug!=null?n0(sug):'—'}</b> · % Pallet: <b>${c.pcsPallet?n1(qq/c.pcsPallet*100):'—'}</b>${qq?'':' <span class="muted">· valores para 1 peça</span>'}</p>
+    ${linhas.length?`<div class="prg-modal-tab"><table><thead><tr><th>Componente</th><th>MP</th><th class="num">Peso (g)</th><th class="num">Consumo (kg)</th><th class="num">R$/kg</th><th class="num">Custo</th><th class="num">Cavidades</th><th class="num">Ciclo (s)</th><th class="num">Peças/h</th><th class="num">Horas</th></tr></thead><tbody>${linhas.join('')}<tr class="prg-modal-tot"><td>Total</td><td></td><td></td><td></td><td></td><td class="num">R$ ${brl(tot)}</td><td></td><td></td><td></td><td class="num">${n1(totH)}</td></tr></tbody></table></div>`:'<p class="muted">A estrutura não tem matéria-prima nem roteiro de injeção.</p>'}
+    ${!c.pcsCx?'<p class="small muted">Sem peças por caixa na estrutura ou na Formação de preço.</p>':''}</div></div>`}
 const prgVazio={itens:[],mp:[],inj:[],linhas:[],kg:0,h:0};
 function prgTabelasNec(N,editTipo){
   const porT={};for(const m of N.mp)porT[m.tipo]=(porT[m.tipo]||0)+m.kg;
@@ -1555,6 +1581,9 @@ document.addEventListener('change',async e=>{const t=e.target;
   if(t.dataset?.prgcli!==undefined&&t.matches('[data-prgcli]')){M.ui.prg_cli=t.value;M.ui.prg_ab='';rerender();return}
   if(t.dataset?.prgtipo){const c=t.dataset.prgtipo;M.prgTipos={...(M.prgTipos||{}),[c]:{tipo:t.value}};rerender();
     if(S.db)try{await S.db.doc('pcp_mptipo/'+c).set({tipo:t.value,em:new Date().toISOString(),por:S.nome||S.perfil||''});toast('Tipo de '+c+' gravado: '+t.value+'.')}catch{toast('Não foi possível gravar o tipo.')}}});
+document.addEventListener('click',e=>{const o=e.target.closest?.('[data-prgord]');if(o){const k=o.dataset.prgord;if(M.ui.prg_ord===k||(!M.ui.prg_ord&&k==='sku'))M.ui.prg_dir=M.ui.prg_dir==='desc'?'asc':'desc';else{M.ui.prg_ord=k;M.ui.prg_dir=k==='qtd'?'desc':'asc'}rerender();return}
+  const f=e.target.closest?.('[data-prgfecha]');if(f&&(e.target===f||f.classList.contains('prg-modal-x'))){M.ui.prg_ab='';rerender()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.atual==='pcpprog'&&M.ui.prg_ab){M.ui.prg_ab='';rerender()}});
 document.addEventListener('click',async e=>{const t=e.target.closest?.('[data-prg],[data-prgdel],[data-prgcsv]');if(!t)return;
   if(t.dataset.prg==='limpar'){M.ui.prg_q={};M.ui.prg_vis='todos';M.ui.prg_ab='';rerender();return}
   if(t.dataset.prg==='csv'){prgCsvProg();return}
@@ -1612,7 +1641,7 @@ M.atual=null;
 M.vxPainelAtivo=()=>document.activeElement?.id==='vxQtd';
 /* Só um item aberto por vez. */
 const umaSo=(s,k)=>{const a=s.has(k);s.clear();if(!a)s.add(k)};
-M.mostrar=t=>{if(t!==M.atual){if(M.atual==='pcpmapa')mapaFechar();const fica={};for(const k of ['fat_cols2','mc_cols','mc_cols_v2'])if(M.ui[k]!==undefined)fica[k]=M.ui[k];M.ui={...fica,...(M._levar||{})};M._levar=null}M.atual=t;if(RENDER[t])RENDER[t]()};
+M.mostrar=t=>{if(t!==M.atual){if(M.atual==='pcpmapa')mapaFechar();const pmb=$('prgModalBox');if(pmb)pmb.innerHTML='';const fica={};for(const k of ['fat_cols2','mc_cols','mc_cols_v2'])if(M.ui[k]!==undefined)fica[k]=M.ui[k];M.ui={...fica,...(M._levar||{})};M._levar=null}M.atual=t;if(RENDER[t])RENDER[t]()};
 function perMudou(){for(const k of Object.keys(M.ui))if(k.startsWith('tb_'))M.ui[k].pag=0;rerender()}
 function rerender(){if(RENDER[M.atual]){const ae=document.activeElement,id=ae?.id,ss=ae?.selectionStart;RENDER[M.atual]();if(id){const n=document.getElementById(id);if(n&&n!==ae){n.focus();try{n.setSelectionRange(ss,ss)}catch{}}}}}
 document.addEventListener('click',e=>{

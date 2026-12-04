@@ -717,6 +717,38 @@ body{background:var(--bg)}
 .cm-seq{list-style:none;margin:0;padding:0;display:grid;gap:6px}.cm-seq li{display:grid;gap:2px;padding:6px 8px;border-radius:8px;background:var(--sunken,#f1f3f5)}.cm-seq small{color:var(--muted);font-size:12px}
 .cm-fechar{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:0;background:transparent;cursor:pointer;font-size:20px;color:var(--ink)}.cm-fechar:hover{background:var(--red-bg,#fbe9ea)}
 @media (max-width:760px){.cm-teclas{display:none}}
+/* Programação no visual do Gestão Vaeso, cores da PKS (04/12/2026) */
+.prg-painel{padding:0;overflow:hidden}.prg-painel .scroll{margin:0}
+.prg-tab{width:100%;border-collapse:collapse;font-size:12.5px}
+.prg-tab thead th{background:#f7f3f3;color:#4a4542;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);white-space:nowrap}.prg-tab thead th.prg-quebra{white-space:normal;line-height:1.2}
+.prg-tab thead th.num{text-align:right}
+.prg-tab th.prg-mpcab{text-align:center;color:var(--red);background:#fbeeee;border-bottom:1px solid #f0d6d7;padding:6px 7px}
+.prg-tab thead th.prg-mp{background:#fbeeee;color:#7a2a2e}
+.prg-tab td{padding:6px 7px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.prg-tab tbody tr:hover td{background:#faf7f7}.prg-tab tbody tr:hover td.prg-mp{background:#f9e9ea}
+.prg-tab td.prg-mp{background:#fdf6f6}
+.prg-tab .prg-tipo{color:var(--muted)}.prg-tab .prg-sku{font-weight:700}
+.prg-tab .prg-desc{min-width:170px;max-width:320px;white-space:normal;line-height:1.25}
+.prg-ord{cursor:pointer;user-select:none}.prg-ord:hover{color:var(--red)}
+.prg-q{width:68px;text-align:right;padding:4px 6px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:800}
+.prg-q:hover{border-color:var(--line);background:var(--panel)}.prg-q:focus{outline:none;border-color:var(--red);background:var(--panel);box-shadow:0 0 0 2px rgba(215,31,38,.15)}
+.prg-on td{background:#fff7f7}.prg-on td.prg-mp{background:#fbe9ea}.prg-on .prg-q{color:var(--red)}
+.prg-acao{text-align:right}
+.prg-ver{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:3px 8px;font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}.prg-ver:hover{border-color:var(--red);color:var(--red)}
+:root[data-theme="dark"] .prg-tab thead th{background:#3a3538;color:#e3dcdc}:root[data-theme="dark"] .prg-tab th.prg-mpcab,:root[data-theme="dark"] .prg-tab thead th.prg-mp{background:#4a3236;color:#f5c9c5}
+:root[data-theme="dark"] .prg-tab td.prg-mp{background:#3d3235}:root[data-theme="dark"] .prg-on td{background:#40363a}:root[data-theme="dark"] .prg-on td.prg-mp{background:#4a3236}:root[data-theme="dark"] .prg-tab tbody tr:hover td{background:#3b3a3e}
+.prg-modal-fundo{position:fixed;inset:0;z-index:300;background:rgba(20,22,25,.45);display:grid;place-items:center;padding:20px}
+.prg-modal{position:relative;background:var(--panel);color:var(--ink);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:22px 24px 20px;width:min(960px,100%);max-height:calc(100vh - 40px);overflow:auto}
+.prg-modal h2{margin:0 44px 14px 0;font-size:18px;font-weight:600}
+.prg-modal-x{position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:8px;border:2px solid var(--red);background:var(--panel);color:var(--red);font-size:18px;line-height:1;cursor:pointer}.prg-modal-x:hover{background:var(--red);color:#fff}
+.prg-modal-res{margin:0 0 12px;color:var(--muted);font-size:13.5px}.prg-modal-res b{color:var(--ink)}
+.prg-modal-tab{border:1px solid var(--line);border-radius:10px;overflow:auto}
+.prg-modal-tab table{border-collapse:collapse;font-size:13px;min-width:100%}
+.prg-modal-tab th{background:#f7f3f3;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.prg-modal-tab th.num,.prg-modal-tab td.num{text-align:right}
+.prg-modal-tab td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.prg-modal-tab td:first-child{white-space:normal;min-width:150px;max-width:230px;line-height:1.25}.prg-modal-tab th,.prg-modal-tab td{padding-left:9px;padding-right:9px}
+.prg-modal-tab tr.prg-modal-tot td{font-weight:700;border-bottom:0;background:#fbf8f8}
+:root[data-theme="dark"] .prg-modal-tab th{background:#3a3538}:root[data-theme="dark"] .prg-modal-tab tr.prg-modal-tot td{background:#3b3a3e}
 [aria-pressed="true"] .vx-romn{background:#fff;color:var(--red)}.vx-romtab .vx-romac{white-space:nowrap;text-align:right}.vx-romtab tr.vx-romab td{background:var(--bg2,rgba(0,0,0,.03))}.vx-romdet>td{padding:4px 10px 12px}
 .pill.vx-etq-ok{background:var(--sunken);color:var(--muted);border:1px solid var(--line);filter:none;opacity:1}
 tr.vx-painel td{background:var(--sunken)}
@@ -1673,6 +1705,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=2abf25a2fe"></script>
+<script src="modulos.js?v=4537024e02"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>
