@@ -948,7 +948,7 @@ const vxNumero=o=>/^\d+$/.test(String(o.numero||''))?'OC '+o.numero:String(o.num
 function vxOrdens(){
   return Object.values(M.vxOps||{}).map(o=>{
     const itens=(o.itens||[]).map(it=>{const id=o.id+'|'+it.produto_id;return {k:id,op_id:o.id,numero:vxNumero(o),status:o.status,produto_id:it.produto_id,sku:it.sku||'',desc:it.descricao||'',
-      opPks:it.op_pks||'',qtd:+it.qtd||0,entregue:+it.entregue||0,prod:it.produzido||null,env:(M.vxProd||{})[id],etq:it.etiqueta_liberada_em||(o.emitida_em&&String(o.emitida_em).slice(0,10)<ETQ_CORTE?'antes':null)}});
+      opPks:(M.vxOpPks||{})[id]?.op||it.op_pks||'',opPksk:!!(M.vxOpPks||{})[id]?.op,qtd:+it.qtd||0,entregue:+it.entregue||0,prod:it.produzido||null,env:(M.vxProd||{})[id],etq:it.etiqueta_liberada_em||(o.emitida_em&&String(o.emitida_em).slice(0,10)<ETQ_CORTE?'antes':null)}});
     const ped=itens.reduce((a,r)=>a+r.qtd,0),feito=itens.reduce((a,r)=>a+(r.prod?r.prod.qtd:0),0);
     return {id:o.id,numero:vxNumero(o),emitida:o.emitida_em||'',prevista:o.prevista_em||'',status:o.status,obs:o.obs||'',itens,ped,feito,pct:ped?Math.min(100,feito/ped*100):0}})
     .sort((a,b)=>a.emitida.localeCompare(b.emitida)||String(a.numero).localeCompare(String(b.numero),'pt-BR',{numeric:true}));
@@ -1005,7 +1005,7 @@ function apontamentosPks(ops,logs,dia){
   for(const [id,l] of Object.entries(logs||{})){const k=l.op_id+'|'+l.produto_id;(porItem[k]=porItem[k]||[]).push({...l,_id:id})}
   for(const p of Object.values(ops||{}))for(const it of p.itens||[]){const k=p.id+'|'+it.produto_id;
     for(const e of entradasDoItem(+it.produzido?.qtd||0,it.produzido?.em||'',porItem[k]||[],()=>true,dia))
-      out.push({id:k+'|'+e.id,data:e.data,em:e.em,q:e.q,oc:vxNumero(p),op:it.op_pks||'',sku:it.sku||'',desc:it.descricao||'',total:+it.qtd||0})}
+      out.push({id:k+'|'+e.id,data:e.data,em:e.em,q:e.q,oc:vxNumero(p),op:(M.vxOpPks||{})[k]?.op||it.op_pks||'',sku:it.sku||'',desc:it.descricao||'',total:+it.qtd||0})}
   return out;
 }
 function renderProtheus(box,topo){
@@ -1030,6 +1030,61 @@ async function marcaProtheus(id,on){
   catch{toast('Não foi possível gravar. Tente de novo.')}
   M.prtOcup=false;rerender();
 }
+/* OP da PKS (Protheus) amarrada à linha da ordem Vaeso (pedido do Chai, 04/12/2026): pcp_op/<oc>|<produto_id> {op, oc, sku, origem, em, por}.
+   Vale sobre o op_pks que vem da Vaeso. Entra pela planilha do Protheus (Numero da OP, Produto, Observacao "OC nnn") ou digitada na linha. */
+function vxOpCel(r,site){
+  if(M.vxOpEd===r.k)return `<input class="vx-op-in" data-vxopin="${esc(r.k)}" value="${esc(r.opPks)}" inputmode="numeric" maxlength="12" aria-label="OP da PKS para ${esc(r.sku)}" placeholder="OP">`;
+  const pode=site&&podeVer('pcpvaeso');
+  if(!r.opPks)return pode?`<button type="button" class="bt vx-bt vx-op-bt" data-vxopk="${esc(r.k)}" title="Informar a OP do Protheus">+ OP</button>`:'<span class="muted">–</span>';
+  return pode&&r.opPksk?`<button type="button" class="lk vx-op-lk" data-vxopk="${esc(r.k)}" title="Trocar a OP (amarrada na PKS)">${esc(r.opPks)}</button>`:esc(r.opPks);
+}
+async function vxGravaOp(k,op,extra={}){op=String(op||'').trim();
+  if(!op){await S.db.doc('pcp_op/'+k).delete();return}
+  await S.db.doc('pcp_op/'+k).set({op,em:new Date().toISOString(),por:S.perfil||'',...extra})}
+/* Leitura de .xlsx no navegador (zip + XML), sem biblioteca: primeira planilha, linhas como listas de texto. */
+async function lerXlsx(buf){const b=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+  for(let i=b.length-22;i>=Math.max(0,b.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error('Arquivo .xlsx inválido.');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const arq={};
+  for(let i=0;i<n;i++){const met=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const nome=new TextDecoder().decode(b.subarray(p+46,p+46+nl));arq[nome]={met,cs,lo};p+=46+nl+xl+cl}
+  const ler=async nome=>{const a=arq[nome];if(!a)return null;const ini=a.lo+30+dv.getUint16(a.lo+26,true)+dv.getUint16(a.lo+28,true),dado=b.subarray(ini,ini+a.cs);
+    if(a.met===0)return new TextDecoder().decode(dado);
+    return await new Response(new Blob([dado]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()};
+  const xml=t=>new DOMParser().parseFromString(t,'application/xml');
+  const ss=await ler('xl/sharedStrings.xml');const SS=ss?[...xml(ss).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
+  const folha=Object.keys(arq).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a,c)=>COLL.compare(a,c))[0];if(!folha)throw new Error('Planilha vazia.');
+  const col=ref=>{let c=0;for(const ch of ref.replace(/\d+/g,''))c=c*26+ch.charCodeAt(0)-64;return c-1};
+  return [...xml(await ler(folha)).getElementsByTagName('row')].map(row=>{const L=[];for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';
+    L[col(c.getAttribute('r')||'A')]=t==='s'?SS[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):v}return Array.from(L,x=>x??'')})}
+function lerCsvTexto(t){const lin=t.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());const sep=(lin[0].match(/;/g)||[]).length>=(lin[0].match(/,/g)||[]).length?';':',';
+  return lin.map(l=>{const o=[];let cur='',q=false;for(const ch of l){if(ch==='"'){q=!q;continue}if(ch===sep&&!q){o.push(cur);cur='';continue}cur+=ch}o.push(cur);return o})}
+async function vxImportaOps(f){
+  const nm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const L=/\.xlsx$/i.test(f.name)?await lerXlsx(await f.arrayBuffer()):lerCsvTexto(await f.text());
+  const hi=L.findIndex(r=>r.some(c=>nm(c)==='numerodaop'));if(hi<0)throw new Error('Não achei a coluna "Numero da OP" na planilha.');
+  const H=L[hi].map(nm),iOp=H.indexOf('numerodaop'),iPr=H.indexOf('produto'),iOb=H.indexOf('observacao');
+  if(iPr<0||iOb<0)throw new Error('A planilha precisa das colunas Produto e Observacao (OC).');
+  const porNum={};for(const o of Object.values(M.vxOps||{}))porNum[String(o.numero)]=o;
+  const res={novas:0,iguais:0,trocadas:0,fora:[]};
+  for(const row of L.slice(hi+1)){const op=String(row[iOp]||'').trim(),sku=String(row[iPr]||'').trim().toUpperCase(),oc=(/OC\s*(\d+)/i.exec(row[iOb]||'')||[])[1];
+    if(!op||!sku)continue;const o=oc&&porNum[oc],it=o&&(o.itens||[]).find(x=>String(x.sku||'').trim().toUpperCase()===sku);
+    if(!it){res.fora.push(`OP ${op} (${sku}${oc?', OC '+oc:', sem OC'})`);continue}
+    const k=o.id+'|'+it.produto_id,atual=(M.vxOpPks||{})[k]?.op||it.op_pks||'';
+    if(atual===op){res.iguais++;continue}
+    await vxGravaOp(k,op,{oc:String(o.numero),sku,origem:'planilha'});atual?res.trocadas++:res.novas++}
+  return res}
+document.addEventListener('change',async e=>{const t=e.target;if(!t.matches?.('[data-vximp]'))return;const f=t.files[0];t.value='';if(!f)return;
+  try{toast('Lendo a planilha…');const r=await vxImportaOps(f);
+    toast(`${r.novas} OP${r.novas===1?'':'s'} amarrada${r.novas===1?'':'s'}${r.trocadas?`, ${r.trocadas} trocada${r.trocadas===1?'':'s'}`:''}${r.iguais?`, ${r.iguais} já estava${r.iguais===1?'':'m'} certa${r.iguais===1?'':'s'}`:''}${r.fora.length?`. Sem linha na ordem: ${r.fora.join('; ')}`:''}.`)}
+  catch(err){toast(err.message||'Não foi possível ler a planilha.')}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-vxopin]')){e.stopImmediatePropagation();return}const b=e.target.closest('[data-vxopk]');if(!b)return;e.stopImmediatePropagation();M.vxOpEd=b.dataset.vxopk;rerender();setTimeout(()=>{const i=document.querySelector('[data-vxopin]');i?.focus();i?.select()},0)});
+document.addEventListener('keydown',async e=>{const i=e.target.closest?.('[data-vxopin]');if(!i)return;e.stopImmediatePropagation();
+  if(e.key==='Escape'){M.vxOpEd=null;rerender();return}
+  if(e.key!=='Enter')return;e.preventDefault();const k=i.dataset.vxopin,v=i.value.trim();
+  if(v&&!/^\d{1,12}$/.test(v)){toast('A OP tem só números (ex.: 059898).');return}
+  try{await vxGravaOp(k,v,{origem:'manual'});M.vxOpEd=null;if(M.vxOpPks)v?M.vxOpPks[k]={...(M.vxOpPks[k]||{}),op:v}:delete M.vxOpPks[k];rerender();toast(v?'OP '+v+' amarrada.':'OP retirada.')}catch{toast('Não foi possível gravar. Tente de novo.')}});
+document.addEventListener('focusout',e=>{if(e.target.matches?.('[data-vxopin]'))setTimeout(()=>{if(M.vxOpEd&&!document.querySelector('[data-vxopin]:focus')){M.vxOpEd=null;rerender()}},150)});
 function renderPcpVaeso(){
   const box=$('v-pcpvaeso');
   if(!M.vxPronto){box.innerHTML=esperando('Carregando as ordens de produção da Vaeso…');return}
@@ -1047,7 +1102,7 @@ function renderPcpVaeso(){
   const quando=meta.ultimoPuxar||meta.em?new Date(meta.ultimoPuxar||meta.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'–';
   let h=navTela+`<p class="vx-busca">Última busca na Vaeso: ${quando} · a cada 10 minutos${meta.erro?` · <span class="txt-stop">Erro: ${esc(meta.erro)}</span>`:''}</p>${quadroRomaneios(site)}<div class="cards3">${kpi('Ordens em aberto',n0(abertas.length),n0(itAb.length)+' itens','ord')}${kpi('Itens sem confirmação',n0(itAb.filter(r=>!r.prod).length),'produção ainda não informada','alerta')}${kpi('Peças pedidas em aberto',n0(itAb.reduce((a,r)=>a+r.qtd,0)),'','pecas')}</div>
   <nav class="nfa-tabs vx-abas" aria-label="Situação das ordens">${[['abertas','Em aberto',abertas.length],['finalizadas','Finalizadas',fin.length]].map(([k,l,n])=>`<button data-uiset="vx_aba" data-v="${k}" aria-pressed="${aba===k}">${l} <span class="small">${n}</span></button>`).join('')}</nav>
-  <div class="tools filtros">${buscaUI('vx','OC, OP da PKS, SKU ou descrição')}</div>`;
+  <div class="tools filtros">${buscaUI('vx','OC, OP da PKS, SKU ou descrição')}${site&&podeVer('pcpvaeso')?`<label class="bt vx-imp" title="Planilha do Protheus com Numero da OP, Produto e Observacao (OC nnn)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 5h14"/></svg>Importar OPs do Protheus<input type="file" accept=".xlsx,.csv,.txt" data-vximp hidden></label>`:''}</div>`;
   if(!site)h+=`<p class="small muted">A confirmação do produzido é feita no site do PKS (pks-gestao.github.io). Aqui a lista é só para consulta.</p>`;
   if(!lista.length)h+=esperando(O.length?(aba==='abertas'?'Nenhuma ordem em aberto com esse filtro.':'Nenhuma ordem finalizada com esse filtro.'):'Nenhuma ordem recebida da Vaeso ainda.');
   const chip=r=>{if(!r.prod)return '<span class="muted">–</span>';const d=r.prod.qtd-r.qtd;
@@ -1063,7 +1118,7 @@ function renderPcpVaeso(){
      Clicar abre os detalhes (quando e quem apontou, envio, etiqueta) e, no site, o Alterar. */
   const fimAb=ui('vx_fimab',()=>new Set());
   const vxFimLinha=(o,r)=>{const ab=fimAb.has(r.k),pq=r.prod?n0(r.prod.qtd):'–';
-    let t=`<tr class="vx-fim vx-fim-c" data-vxfim="${esc(r.k)}" role="button" tabindex="0" aria-expanded="${ab}"><td class="mono">${r.opPks?esc(r.opPks):'–'}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td class="vx-acoes"><b>${pq}</b> ${finLin(r).trim()||'<span class="pill p-done">Finalizada</span>'}</td><td class="vx-seta" aria-hidden="true">${ab?'▾':'›'}</td></tr>`;
+    let t=`<tr class="vx-fim vx-fim-c" data-vxfim="${esc(r.k)}" role="button" tabindex="0" aria-expanded="${ab}"><td class="mono">${vxOpCel(r,site)}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td class="vx-acoes"><b>${pq}</b> ${finLin(r).trim()||'<span class="pill p-done">Finalizada</span>'}</td><td class="vx-seta" aria-hidden="true">${ab?'▾':'›'}</td></tr>`;
     if(ab)t+=`<tr class="vx-fim vx-fim-d"><td colspan="7"><div class="vx-fim-det"><span>${chip(r)}</span>${envio(r)?`<span>${envio(r)}</span>`:''}${!etq||r.status==='cancelada'?'':`<span>${r.etq?etqOk:etqBt(o,r)}</span>`}${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">Alterar</button>`:''}</div></td></tr>`;
     if(aberto.has(r.k)&&site&&o.status==='aberta')t+=vxPainel(r);
     return t};
@@ -1075,7 +1130,7 @@ function renderPcpVaeso(){
       ${!etq||o.status==='cancelada'?'':o.itens.length&&o.itens.every(r=>r.etq)?etqOk.replace('Etiqueta liberada','Etiquetas liberadas'):`<button type="button" class="bt vx-bt" data-vxetq="${esc(o.id)}" ${M.vxOcupado?'disabled':''} title="Liberar as etiquetas de todos os produtos da ordem">Liberar etiquetas</button>`}
       ${site&&o.status==='aberta'&&!vxProduzida(o)?`<button type="button" class="bt vx-bt" data-vxenc="${esc(o.id)}" ${M.vxOcupado?'disabled':''}>Encerrar</button>`:''}</header>
       ${!oa?'':`<div class="scroll"><table class="compacto fit vx-itens"><thead><tr><th>OP PKS</th><th>SKU</th><th>Descrição</th><th class="num">Pedido</th><th class="num">Entregue</th><th>Produzido PKS</th><th></th></tr></thead><tbody>${o.itens.map(r=>
-      (linFim(r)?vxFimLinha(o,r):`<tr${linFim(r)?' class="vx-fim"':''}><td class="mono">${r.opPks?esc(r.opPks):'<span class="muted">–</span>'}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td>${chip(r)}${finLin(r)} ${envio(r)}</td>
+      (linFim(r)?vxFimLinha(o,r):`<tr${linFim(r)?' class="vx-fim"':''}><td class="mono">${vxOpCel(r,site)}</td><td class="mono">${esc(r.sku)}</td><td class="trunca"><span title="${esc(r.desc)}">${esc(r.desc)}</span></td><td class="num">${num(r.qtd,2)}</td><td class="num">${num(r.entregue,2)}</td><td>${chip(r)}${finLin(r)} ${envio(r)}</td>
        <td class="vx-acoes">${site&&o.status==='aberta'&&!vxManual(r)?`<button type="button" class="bt vx-bt" data-vxopen="${esc(r.k)}" aria-expanded="${aberto.has(r.k)}">${r.prod?'Alterar':'Produzido'}</button>`:''}${!etq||r.status==='cancelada'?'':' '+(r.etq?etqOk:etqBt(o,r))}</td></tr>${aberto.has(r.k)&&site&&o.status==='aberta'?vxPainel(r):''}`)).join('')}</tbody></table></div>`}</section>`;
   }
   box.innerHTML=h;
@@ -1481,6 +1536,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.mb){M.ui['b
   S.db.collection('estoque_mov').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.estMov=o;M.movPronto=true;if(['estoque','estmov','pcpvaeso'].includes(M.atual))rerender()},()=>{M.movPronto=true;if(['estoque','estmov','pcpvaeso'].includes(M.atual))rerender()});
   M.carregarPessoas(S.db);
   S.db.collection('protheus_apont').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.prtApont=o;M.prtPronto=true;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{M.prtPronto=true;if(M.atual==='pcpvaeso')rerender()});
+  S.db.collection('pcp_op').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxOpPks=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo()&&!M.vxOpEd)rerender()},()=>{});
   S.db.collection('pcp_linhas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxLin=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
   S.db.collection('vaeso_rom').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxRom=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
   S.db.doc('meta/vaeso_sync').onSnapshot(s=>{M.vxMeta=s.exists?s.data():null;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});

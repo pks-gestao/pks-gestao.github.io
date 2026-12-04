@@ -125,7 +125,7 @@
 
   /* Comercial (03/12/2026): tabelas próprias de auditoria (pks.orcamentos, orc_emails, orc_propostas, orc_arquivos, orc_mov;
      supabase/comercial.sql). Nada se apaga; autor, data e trilha são gravados pelo banco. */
-  const LEVE='id,orcamento_id,categoria,nome,tipo,tamanho,sha256,criado_em,criado_por';
+  const LEVE='id,orcamento_id,categoria,nome,tipo,tamanho,sha256,criado_em,criado_por,excluido_em,excluido_por,excluido_motivo';
   const ok=r=>{if(r.error)throw new Error(/relation|schema cache|PGRST205/.test(r.error.message)?'SEM_TABELAS':r.error.message);return r.data};
   window.pksComercial={
     listar:async()=>{await pronto;return ok(await sb.from('orcamentos').select('*').order('id',{ascending:false}))},
@@ -140,6 +140,7 @@
     email:async o=>{await pronto;return ok(await sb.from('orc_emails').insert(o).select().single())},
     proposta:async o=>{await pronto;return ok(await sb.from('orc_propostas').insert(o).select().single())},
     arquivo:async o=>{await pronto;return ok(await sb.from('orc_arquivos').insert(o).select(LEVE).single())},
+    excluirArquivo:async(id,motivo)=>{await pronto;const r=await sb.rpc('orc_excluir_arquivo',{p_id:id,p_motivo:motivo});if(r.error)throw new Error(r.error.message);return true},
     baixar:async id=>{await pronto;return ok(await sb.from('orc_arquivos').select('nome,tipo,conteudo').eq('id',id).single())},
     comentar:async(id,texto)=>{await pronto;return ok(await sb.from('orc_mov').insert({orcamento_id:id,acao:'comentario',detalhe:{texto}}).select().single())},
     movs:async(de,ate)=>{await pronto;return ok(await sb.from('orc_mov').select('*').gte('em',de).lt('em',ate).order('em',{ascending:false}).limit(5000))},
