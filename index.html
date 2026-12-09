@@ -974,7 +974,7 @@ body{background:var(--bg)}
 .sub-abas a[aria-current="page"]{background:var(--red);border-color:var(--red);color:#fff}
 .sub-abas a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .side .chamar span{white-space:nowrap}
-/* Regras do jogo */
+/* Diretrizes */
 .regras{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
 .regra h3{margin:0 0 8px;font:700 15px var(--body)}.regra ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px;line-height:1.45}
 </style>
@@ -1238,7 +1238,7 @@ function setoresAtuais(){
   return nomes.map(nome=>({nome,abas:[...new Set(S.usuarios.filter(x=>x.setor===nome).flatMap(x=>x.abas||[]))]}));
 }
 const abasDoSetor=nome=>setoresAtuais().find(x=>x.nome===nome)?.abas||[];
-/* Regras do jogo: como o sistema funciona, em linguagem simples. Toda regra nova do sistema entra aqui. */
+/* Diretrizes: como o sistema funciona, em linguagem simples. Toda regra nova do sistema entra aqui. */
 const REGRAS=[
  ['Acesso',['Cada pessoa entra com o próprio e-mail e senha. O convite sai em Configurações › Usuários.',
    'Cada pessoa vê só as telas do setor dela (Configurações › Setores). O administrador vê tudo.',
@@ -1258,7 +1258,7 @@ const REGRAS=[
    'Nos produtos da Vaeso, caixa e master têm custo zero.',
    'Produto marcado como Fora de linha em Cadastros › Produtos é Inativo: some do Estoque, da Estrutura e da Programação, a não ser que o filtro peça os inativos.',
    'Peso, cavidades e ciclo alterados na Programação mudam o cadastro e ficam registrados em Movimentações da estrutura.']],
- ['Estoque',['Só a Vaeso tem saldo, contado desde o zeramento de 25/11/2026.',
+ ['Estoque',['Só a Vaeso tem saldo. Ele parte do inventário de 09/12/2026, que aparece no histórico de cada produto.',
    'Entrada = apontamento de produção; saída = nota fiscal de venda para a Vaeso. Saldo negativo = saiu mais do que foi apontado.']],
  ['PCP',['A Vaeso cria as ordens; o PKS recebe e aponta a produção (Igual, Menos ou Mais), que vai direto para a Vaeso.',
    'Produzido igual ou acima da ordem finaliza a linha; abaixo, pergunta se encerra ou continua aberta.',
@@ -1274,7 +1274,7 @@ async function renderConfig(){const box=$('v-config');if(!S.acesso.adm){box.inne
   const U=S.usuarios,ST=setoresAtuais(),site=!!window.pksFuncao,ab=S.cfgAba||'usuarios';let ps={};
   try{if(U.length&&S.userCap)ps=await S.userCap.profiles(U.map(x=>x.id))}catch{}
   const nomeDe=x=>(S.nomes||{})[x.id]?.nome||'',emailDe=x=>ps[x.id]?.email||(x.id.includes('@')?x.id:''),quantos=n=>U.filter(x=>x.setor===n).length;
-  let h=`<nav class="nfa-tabs cfg-telas" aria-label="Configurações">${[['usuarios','Usuários'],['setores','Setores'],['regras','Regras do jogo']].map(([k,l])=>`<button type="button" data-cfgaba="${k}" aria-pressed="${ab===k}">${l}</button>`).join('')}</nav>`;
+  let h=`<nav class="nfa-tabs cfg-telas" aria-label="Configurações">${[['usuarios','Usuários'],['setores','Setores'],['regras','Diretrizes']].map(([k,l])=>`<button type="button" data-cfgaba="${k}" aria-pressed="${ab===k}">${l}</button>`).join('')}</nav>`;
   if(ab==='regras'){$('v-config').innerHTML=h+regrasHTML();return}
   if(ab==='setores'){
     h+=`<div class="cfg-add cfg-linha"><label class="campo cresce"><span>Novo setor</span><input id="cfgSetorNovo" maxlength="40" placeholder="Nome do setor" autocomplete="off"></label><button type="button" class="bt" data-setornovo>Criar setor</button></div>
@@ -1798,6 +1798,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=300321a75a"></script>
+<script src="modulos.js?v=17247772a9"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>

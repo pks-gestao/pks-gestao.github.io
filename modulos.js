@@ -873,7 +873,17 @@ function exportaCnf(){const R=M._cnfExport&&M._cnfExport();if(!R)return;
    entrada = apontamento de produção das ordens (vaeso_ops, total confirmado de cada item, no dia da confirmação);
    saída = NF de receita emitida para a Vaeso e não cancelada. Estoque inicial zerado em 25/11/2026 (Chai): só conta o que veio depois (ESTOQUE_ZERO).
    Saldo negativo = saiu na nota mais do que foi apontado. Os outros clientes ainda não têm entrada: saldo null. */
-const ESTOQUE_ZERO={em:'2026-11-25T18:29:55Z',dia:'2026-11-25',nota:28230};
+/* Inventário de 09/12/2026 (Chai): o estoque da Vaeso foi zerado e recomeça destes saldos.
+   Conta depois disso: apontamento confirmado após o inventário e nota fiscal emitida a partir de 10/12/2026
+   (as notas de 03 a 09/12 ainda não tinham chegado do Qive e já estão descontadas na contagem). */
+const ESTOQUE_ZERO={em:'2026-12-09T14:48:22Z',dia:'2026-12-10',nota:28259};
+const ESTOQUE_INV={data:'2026-12-09',doc:'Inventário 09/12/2026',itens:[
+  ['GK0004','Garrafa Kids 400ml Azul Celeste',3360],['MG0001','Marmita Prática 1250ml Cáqui',2800],['GE0006','Garrafa Ékos 600ml Preta',1920],
+  ['PHD15001','Pote Hermético Dosador 1500ml Cinza',1152],['PHD15000','Pote Hermético Dosador 1500ml Preto',1152],['GK0003','Garrafa Kids 400ml Rosê',1120],
+  ['MG0003','Marmita Prática 1250ml Tifanny',1120],['MG0004','Marmita Prática 1250ml Azul Classic',1120],['PHV10003','Pote Hermético 1000ml Off-White',768],
+  ['PHV10002','Pote Hermético 1000ml Avelã',768],['KITH1501','Kit 6 Organizadores Herméticos 150ml Avelã',576],['KITH1502','Kit 6 Organizadores Herméticos 150ml Cinza',576],
+  ['MG0005','Marmita Prática 1250ml Pistache',560],['PHD10000','Pote Hermético Dosador 1000ml Preto',480],['PHD10003','Pote Hermético Dosador 1000ml Off-White',480],
+  ['PHD10001','Pote Hermético Dosador 1000ml Cinza',480],['PHD15002','Pote Hermético Dosador 1500ml Avelã',384]]};
 /* Entradas de um item de ordem. Cada apontamento grava em estoque_mov a diferença (delta) do total; o que mudou sem registro
    (apontamento que a Vaeso recebeu depois, registro que falhou) entra como a diferença que falta, no dia da última confirmação. */
 function entradasDoItem(total,em,logs,depoisDoZero,dia){
@@ -886,7 +896,7 @@ function entradasDoItem(total,em,logs,depoisDoZero,dia){
 }
 function estoquePks(linhas,ops,logs,zero,ehReceita,ehDaVaeso,dia){
   const g=new Map(),cod=v=>String(v||'').trim().toUpperCase(),vaeso=linhas.find(l=>ehDaVaeso(l.destNome))?.destNome||'VAESO';
-  const depois=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v>zero.dia:Date.parse(v)>Date.parse(zero.em),porItem={};
+  const depois=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v>=zero.dia:Date.parse(v)>Date.parse(zero.em),porItem={};
   for(const [id,l] of Object.entries(logs||{})){const k=l.op_id+'|'+l.produto_id;(porItem[k]=porItem[k]||[]).push({...l,_id:id})}
   const linha=(c,cli,desc,un)=>{const k=c+'|'+cli;let o=g.get(k);if(!o){o={k,cod:c,desc,un,cli,vae:ehDaVaeso(cli),ent:0,sai:0,saldo:null,mov:[],ult:''};g.set(k,o)}return o};
   for(const l of linhas){if(!ehReceita(l.cfop))continue;const c=cod(l.cod);if(!c)continue;const o=linha(c,l.destNome,l.desc,l.un);
@@ -895,11 +905,12 @@ function estoquePks(linhas,ops,logs,zero,ehReceita,ehDaVaeso,dia){
   for(const p of Object.values(ops||{}))for(const it of p.itens||[]){const c=cod(it.sku);if(!c)continue;const o=linha(c,vaeso,it.descricao||'','UN');
     const doc=(/^\d+$/.test(String(p.numero||''))?'OC '+p.numero:String(p.numero||'OC '+p.id))+(it.op_pks?' · OP '+it.op_pks:'');
     for(const e of entradasDoItem(+it.produzido?.qtd||0,it.produzido?.em||'',porItem[p.id+'|'+it.produto_id]||[],depois,dia)){o.ent+=e.q;o.mov.push({data:e.data,em:e.em,tipo:e.q<0?'estorno':'entrada',doc,q:e.q})}}
+  for(const [c,desc,q] of ESTOQUE_INV.itens){const o=linha(cod(c),vaeso,desc,'UN');o.ent+=q;o.mov.push({data:ESTOQUE_INV.data,em:ESTOQUE_INV.data+'T00',tipo:'inventario',doc:ESTOQUE_INV.doc,q})}
   for(const o of g.values()){if(!o.vae)continue;o.mov.sort((a,b)=>a.data.localeCompare(b.data)||String(a.em).localeCompare(String(b.em)));
     let sd=0;for(const m of o.mov){sd=Math.round((sd+m.q)*1000)/1000;m.saldo=sd;m.cod=o.cod;m.desc=o.desc;m.cli=o.cli;m.un=o.un}o.saldo=sd;o.mov.reverse()}
   return [...g.values()];
 }
-const MOV_TIPO={entrada:['Entrada · apontamento','p-done'],estorno:['Estorno de apontamento','p-ready'],saida:['Saída · nota fiscal','p-info']};
+const MOV_TIPO={inventario:['Inventário','p-open'],entrada:['Entrada · apontamento','p-done'],estorno:['Estorno de apontamento','p-ready'],saida:['Saída · nota fiscal','p-info']};
 const movTipo=m=>`<span class="pill ${MOV_TIPO[m.tipo][1]}">${MOV_TIPO[m.tipo][0]}</span>`,movQ=m=>`<b class="${m.q<0?'txt-stop':''}">${m.q>0?'+':m.q<0?'−':''}${num(Math.abs(m.q),2)}</b>`;
 /* Carrega o que as duas telas do Estoque usam; devolve null enquanto espera */
 function estoqueDados(box,fn){
@@ -933,7 +944,7 @@ function renderEstMov(){
   const cols=[{k:'data',l:'Data',v:m=>m.data+' '+m.em,f:m=>dt(m.data)},{k:'tipo',l:'Movimento',f:movTipo},{k:'cod',l:'Código',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:m=>`<span title="${esc(m.desc)}">${esc(m.desc)}</span>`},
     {k:'cli',l:'Cliente',cls:()=>'trunca',f:m=>`<span title="${esc(m.cli)}">${esc(m.cli)}</span>`},{k:'doc',l:'Documento'},{k:'q',l:'Quantidade',num:1,f:movQ},{k:'un',l:'UM'}];
   const tot=rs=>rs.reduce((a,m)=>a+m.q,0);
-  box.innerHTML=`<div class="tools filtros">${periodoUI('estm')}${estCliUI('estm_cli',clientes)}${selUI('estm_tipo',[['todos','Todas'],['entrada','Entradas'],['saida','Saídas'],['estorno','Estornos']],'Movimento')}${buscaUI('estm','Código, descrição, OC ou NF')}</div>`+
+  box.innerHTML=`<div class="tools filtros">${periodoUI('estm')}${estCliUI('estm_cli',clientes)}${selUI('estm_tipo',[['todos','Todas'],['inventario','Inventário'],['entrada','Entradas'],['saida','Saídas'],['estorno','Estornos']],'Movimento')}${buscaUI('estm','Código, descrição, OC ou NF')}</div>`+
   tabela('estm',cols,R,{ordem:'data',desc:true,porPagina:50,cls:'compacto fit',vazio:'Nenhuma movimentação com esse filtro.',
     total:rs=>`<td colspan="6"><b>${rs.length.toLocaleString('pt-BR')} ${rs.length===1?'movimentação':'movimentações'}</b></td><td class="num"><b>${tot(rs)<0?'−':''}${num(Math.abs(tot(rs)),2)}</b></td><td></td>`});
 }
