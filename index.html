@@ -761,6 +761,7 @@ td.detail.est-det{padding:16px 18px;background:var(--bg)}
 .est-tab-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .est-tab{width:100%;border-collapse:collapse;font-size:13px}
 .est-tab thead th{background:#26282c;color:#fff;font-weight:600;text-align:left;padding:10px 8px;font-size:12.5px;line-height:1.2}.est-tab thead th.num{text-align:right}
+.est-edbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.est-edbar .lnk{margin-left:auto}.est-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding:12px 14px;margin:0 0 10px;border:1px solid var(--line);border-left:4px solid #d71f26;border-radius:12px;background:var(--card,#fff)}.est-form>b{width:100%}.est-form p{width:100%;margin:0}.est-form .campo input,.est-form .campo select{min-width:120px}.est-tab td.est-ac{white-space:nowrap;text-align:right}.est-tab td.est-ac .lnk{font-size:12px}
 .est-tab td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .est-tab td.num{text-align:right;white-space:nowrap}.est-tab td small{color:var(--muted);font-size:11px}
 .est-tab .est-niv{width:62px;white-space:nowrap}.est-nv{display:inline-block;min-width:16px;text-align:center;font-weight:700}
@@ -1134,9 +1135,9 @@ const IC={home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
   pcp:'<path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5M4 9h0"/><circle cx="17" cy="15" r="0.6"/>',
   comercial:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18M11 13v2h2v-2"/>',
   contabilidade:'<path d="M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z"/><path d="M6 19a2 2 0 0 1 2-2h11M10 8h6M10 12h4"/>'};
-const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Classificação'],['forn','Fornecedores'],['cfop','CFOP'],['-','Clientes e produtos'],['clientes','Clientes'],['produtos','Produtos']]],
+const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Classificação'],['forn','Fornecedores'],['cfop','CFOP'],['-','Clientes'],['clientes','Clientes'],['-','Produtos'],['produtos','Produtos']]],
   ['suprimentos','Suprimentos',[['-','Entradas'],['nfe','NF-e'],['custonf','Custo NF entrada'],
-    ['-','Estruturas'],['estrutura','Estrutura do produto'],['roteiro','Roteiro'],['estrhist','Movimentações da estrutura'],['formacao','Formação de preço'],
+    ['-','Estruturas'],['estrutura','Estrutura do produto'],['roteiro','Roteiro'],['estrhist','Histórico da estrutura'],['formacao','Formação de preço'],
     ['-','Estoque'],['estoque','Estoque'],['estmov','Movimentações do estoque']]],
   ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso'],['pcpprog','Programação'],['pcpmapa','MAPA PKS']]],
   ['comercial','Comercial',[['orcamentos','Orçamentos'],['orcaudit','Auditoria']]],
@@ -1257,9 +1258,12 @@ const REGRAS=[
  ['Estruturas e produtos',['O custo da estrutura é o custo da última compra. Custo digitado na tela vale mais que o da compra.',
    'Nos produtos da Vaeso, caixa e master têm custo zero.',
    'Produto marcado como Fora de linha em Cadastros › Produtos é Inativo: some do Estoque, da Estrutura e da Programação, a não ser que o filtro peça os inativos.',
-   'Peso, cavidades e ciclo alterados na Programação mudam o cadastro e ficam registrados em Movimentações da estrutura.']],
+   'Só entra em Estrutura e Estoque o produto que está em Cadastros › Produtos. Sem cadastro, o produto não aparece nessas telas.',
+   'Itens da estrutura se incluem, trocam, excluem e têm o consumo alterado na própria Estrutura do produto (botão Editar estrutura); o item precisa estar no cadastro.',
+   'Toda alteração da estrutura (itens, consumo, perda, peso, cavidades e ciclo) fica no Histórico da estrutura, com quem, quando, antes e depois.']],
  ['Estoque',['Só a Vaeso tem saldo. Ele parte do inventário de 09/12/2026, que aparece no histórico de cada produto.',
-   'Entrada = apontamento de produção; saída = nota fiscal de venda para a Vaeso. Saldo negativo = saiu mais do que foi apontado.']],
+   'Entrada = apontamento de produção; saída = nota fiscal de venda para a Vaeso. Saldo negativo = saiu mais do que foi apontado.',
+   'Filtro Saldo: Com saldo mostra o que tem saldo positivo; Zerados mostra os zerados e também os negativos.']],
  ['PCP',['A Vaeso cria as ordens; o PKS recebe e aponta a produção (Igual, Menos ou Mais), que vai direto para a Vaeso.',
    'Produzido igual ou acima da ordem finaliza a linha; abaixo, pergunta se encerra ou continua aberta.',
    'Liberar etiquetas é permissão própria (Configurações › Setores).',
@@ -1798,6 +1802,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=17247772a9"></script>
+<script src="modulos.js?v=a6d8e5efff"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>

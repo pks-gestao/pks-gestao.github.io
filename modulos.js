@@ -499,6 +499,10 @@ function renderClientes(){
 /* De linha ou fora de linha (pedido do Chai, 01/12/2026): prodlinha/<código> {linha:'linha'|'fora', em, por}. Sem marca = de linha. */
 /* Ativo = de linha; Inativo = fora de linha (Cadastros › Produtos). */
 const ATIVOS=[['ativos','Ativos'],['inativos','Inativos'],['todos','Todos']];
+/* Cadastro de produtos (pedido do Chai, 09/12/2026): é a base de Estrutura e Estoque. Produto que não está em Cadastros › Produtos
+   (faturamento, notas não canceladas) não aparece nessas telas. Componentes de estrutura vêm do cadastro: produtos, entradas e itens já usados nas estruturas. */
+function cadProdutos(){const L=fatLinhas();if(!L)return null;if(M._cadProdL!==L){M._cadProd=new Set(L.map(l=>String(l.cod||'').trim().toUpperCase()).filter(Boolean));M._cadProdL=L}return M._cadProd}
+const noCadastro=c=>{const s=cadProdutos();return !s||s.has(String(c||'').trim().toUpperCase())};
 const linhaProd=c=>((M.prodLinha||{})[String(c)]||{}).linha==='fora'?'fora':'linha';
 function renderProdutos(){
   const box=$('v-produtos');const L=fatLinhas();
@@ -682,7 +686,7 @@ function linhasFormacao(){
 /* Escolhas do usuário por produto ficam na coleção formacao: {mp:{linha:código}, pcsCx, cxsPallet, tipo}. */
 const CAIXA_RE=/^\s*(CAIXA|CX\b|SACO|SACOLA)/i;
 const injetora=d=>{const m=String(d||'').match(/(\d+)\s*T(ON)?\b/i);return m?m[1]+'T':''};
-const umDe=c=>String(M.dados.estruturas.custos[c]?.um||'').toUpperCase();
+const umDe=c=>String(M.dados.estruturas.custos[c]?.um||(M.unExtra||{})[c]||'').toUpperCase();
 const descDe=c=>M.dados.estruturas.descricoes[c]||M.dados.estruturas.produtos[c]?.desc||c;
 function materiasPrimas(){if(M._mps)return M._mps;const E=M.dados.estruturas;const s=new Set();for(const a of Object.values(E.arvore))for(const [c] of a)if(!E.arvore[c]&&umDe(c)==='KG')s.add(c);M._mps=[...s].sort((a,b)=>COLL.compare(descDe(a),descDe(b)));return M._mps}
 function caixasTodas(){if(M._cxs)return M._cxs;const E=M.dados.estruturas;const s=new Set();for(const a of Object.values(E.arvore))for(const [c] of a)if(CAIXA_RE.test(descDe(c)))s.add(c);M._cxs=[...s].sort((a,b)=>COLL.compare(descDe(a),descDe(b)));return M._cxs}
@@ -917,21 +921,22 @@ function estoqueDados(box,fn){
   const L=fatLinhas();
   if(!L){box.innerHTML=esperando('Carregando o estoque…');carregar('faturamento').then(()=>{if(['estoque','estmov'].includes(M.atual))rerender()}).catch(()=>box.innerHTML=esperando('Não foi possível carregar os produtos.'));return null}
   if((!M.vxPronto||!M.movPronto)&&S.db){box.innerHTML=esperando('Carregando as movimentações…');return null}
-  return estoquePks(L,M.vxOps,M.estMov,ESTOQUE_ZERO,c=>tipoCfop(c).t==='Receita',ehVaeso,diaSP);
+  return estoquePks(L,M.vxOps,M.estMov,ESTOQUE_ZERO,c=>tipoCfop(c).t==='Receita',ehVaeso,diaSP).filter(r=>noCadastro(r.cod));
 }
 const estCliUI=(k,clientes)=>selUI(k,[['todos','Todos os clientes'],...PRINCIPAIS.map(([c,l])=>[clientes.find(x=>x.includes(c))||c,'★ '+l]),...clientes.map(c=>[c,c])],'Cliente');
 function renderEstoque(){
   /* Fora de linha (Cadastros › Produtos) não aparece no Estoque (pedido do Chai, 04/12/2026) */
   const box=$('v-estoque'),T0=estoqueDados(box);if(!T0)return;const atv=ui('estq_atv','ativos'),T=T0.filter(r=>atv==='todos'||(atv==='ativos')===(linhaProd(r.cod)!=='fora'));
   const clientes=[...new Set(T.map(r=>r.cli))].sort(COLL.compare),cli=ui('est_pcli','todos'),q=ui('b_estq',''),aberto=ui('estq_open',()=>new Set());
-  const R=T.filter(r=>(cli==='todos'||r.cli===cli)&&casa(`${r.cod} ${r.desc} ${r.cli}`,q)),soma=(rs,k)=>rs.reduce((a,r)=>a+(r[k]||0),0),semV='<span class="muted">–</span>';
+  const sld=ui('estq_sld','todos'),passaSld=r=>sld==='todos'||(r.saldo!==null&&(sld==='com'?r.saldo>0:r.saldo<=0));
+  const R=T.filter(r=>(cli==='todos'||r.cli===cli)&&passaSld(r)&&casa(`${r.cod} ${r.desc} ${r.cli}`,q)),soma=(rs,k)=>rs.reduce((a,r)=>a+(r[k]||0),0),semV='<span class="muted">–</span>';
   const cols=[{k:'cod',l:'Código',cls:()=>'mono',f:r=>`<span class="seta">${aberto.has(r.k)?'▾':'›'}</span> ${esc(r.cod)}`},{k:'desc',l:'Descrição',cls:()=>'trunca',f:r=>`<span title="${esc(r.desc)}">${esc(r.desc)}</span>`},
     {k:'cli',l:'Cliente',cls:()=>'trunca',f:r=>`<span title="${esc(r.cli)}">${esc(r.cli)}</span>`},{k:'un',l:'UM'},
     {k:'saldo',l:'Saldo estoque',num:1,f:r=>r.saldo===null?semV:`<b class="${r.saldo<0?'txt-stop':''}">${num(r.saldo,2)}</b>`}];
   /* Histórico: apontamento (e estorno) na coluna Entrada, nota fiscal na coluna Saída, total no fim */
   const det=r=>{const ent=m=>m.tipo==='saida'?null:m.q,sai=m=>m.tipo==='saida'?-m.q:null,te=r.mov.reduce((a,m)=>a+(ent(m)||0),0),ts=r.mov.reduce((a,m)=>a+(sai(m)||0),0),q=v=>v==null?'':`${v<0?'−':''}${num(Math.abs(v),2)}`;
     return `<tr><td colspan="5" class="detail">${r.mov.length?`<div class="inner"><table class="estq-hist"><thead><tr><th>Data</th><th>Documento</th><th class="num">Entrada</th><th class="num">Saída</th><th class="num">Saldo</th></tr></thead><tbody>${r.mov.map(m=>`<tr><td>${dt(m.data)}</td><td>${esc(m.doc)}${m.tipo==='estorno'?' <span class="small muted">(estorno)</span>':''}</td><td class="num ent">${q(ent(m))}</td><td class="num sai">${q(sai(m))}</td><td class="num">${num(m.saldo,2)}</td></tr>`).join('')}<tr class="tot"><td colspan="2">Total</td><td class="num">${q(te)}</td><td class="num">${q(ts)}</td><td class="num">${num(r.saldo,2)}</td></tr></tbody></table></div>`:'<p class="small muted">Nenhuma movimentação neste produto.</p>'}</td></tr>`};
-  box.innerHTML=`<div class="tools filtros">${selUI('estq_atv',ATIVOS,'Produtos','ativos')}${estCliUI('est_pcli',clientes)}${buscaUI('estq','Código, descrição ou cliente')}</div>`+
+  box.innerHTML=`<div class="tools filtros">${selUI('estq_atv',ATIVOS,'Produtos','ativos')}${selUI('estq_sld',[['todos','Todos'],['com','Com saldo'],['zerados','Zerados (e negativos)']],'Saldo','todos')}${estCliUI('est_pcli',clientes)}${buscaUI('estq','Código, descrição ou cliente')}</div>`+
   tabela('estq',cols,R,{ordem:'saldo',desc:true,porPagina:50,cls:'compacto fit',vazio:'Nenhum produto com esse filtro.',
     linha:r=>` data-estq="${esc(r.k)}" class="row" tabindex="0" aria-expanded="${aberto.has(r.k)}"`,depois:r=>aberto.has(r.k)?det(r):'',
     total:rs=>`<td colspan="4"><b>${rs.length.toLocaleString('pt-BR')} produto${rs.length===1?'':'s'}</b></td><td class="num"><b>${num(soma(rs,'saldo'),2)}</b></td>`});
@@ -1232,10 +1237,10 @@ function arvoreLinhas(cod,nivel,mult,acc,vis,vae=false){
 }
 function renderEstrutura(){
   const box=$('v-estrutura');const E=M.dados.estruturas;
-  if(!E){box.innerHTML=esperando('Carregando as estruturas…');carregar('estruturas').then(renderEstrutura).catch(()=>box.innerHTML=esperando('Não foi possível carregar as estruturas.'));return}
+  if(!E||!fatLinhas()){box.innerHTML=esperando('Carregando as estruturas…');Promise.all([carregar('estruturas'),carregar('faturamento')]).then(()=>{if(M.atual==='estrutura')renderEstrutura()}).catch(()=>box.innerHTML=esperando('Não foi possível carregar as estruturas.'));return}
   const q=ui('b_est',''),so=ui('est_falta','todos'),cliF=ui('est_cli','todos');
   const vaeDe=p=>ehVaeso(cliF)||(p.clientes.length>0&&p.clientes.every(ehVaeso));
-  const R=Object.entries(E.produtos).filter(([,p])=>!p.intermediario).map(([cod,p])=>{const vae=vaeDe(p);const c=custoPeca(cod,new Set(),vae);return {cod,...p,custo:c.v,falta:c.falta,cli:p.clientes.join(', '),prim:[...new Set(p.clientes.map(c=>c.split(/[\s,.\/-]+/)[0]))].join(', '),margem:p.q?(p.valor/p.q-c.v):null}}).filter(r=>(ui('est_atv','ativos')==='todos'||(ui('est_atv','ativos')==='ativos')===(linhaProd(r.cod)!=='fora'))&&casa(`${r.cod} ${r.desc} ${r.cli}`,q)&&(so==='todos'||(so==='falta'?r.falta>0:r.falta===0))&&(cliF==='todos'||r.clientes.includes(cliF)));
+  const R=Object.entries(E.produtos).filter(([,p])=>!p.intermediario).map(([cod,p])=>{const vae=vaeDe(p);const c=custoPeca(cod,new Set(),vae);return {cod,...p,custo:c.v,falta:c.falta,cli:p.clientes.join(', '),prim:[...new Set(p.clientes.map(c=>c.split(/[\s,.\/-]+/)[0]))].join(', '),margem:p.q?(p.valor/p.q-c.v):null}}).filter(r=>noCadastro(r.cod)).filter(r=>(ui('est_atv','ativos')==='todos'||(ui('est_atv','ativos')==='ativos')===(linhaProd(r.cod)!=='fora'))&&casa(`${r.cod} ${r.desc} ${r.cli}`,q)&&(so==='todos'||(so==='falta'?r.falta>0:r.falta===0))&&(cliF==='todos'||r.clientes.includes(cliF)));
   const aberto=ui('est_open',()=>new Set());
   const totFalta=new Set();for(const [p] of Object.entries(E.arvore))for(const [comp] of E.arvore[p])if(!E.arvore[comp]&&!custoComp(comp))totFalta.add(comp);
   let h=`<div class="tools filtros">${selUI('est_atv',ATIVOS,'Produtos','ativos')}${selUI('est_cli',[['todos','Todos os clientes'],...listaClientesEst().map(c=>[c,c])],'Cliente')}${buscaUI('est','Produto, descrição ou cliente')}${selUI('est_falta',[['todos','Todos'],['falta','Com custo faltando'],['ok','Com custo completo']],'Custo')}<span class="small muted">${R.length} produtos faturados no ano com estrutura. <b class="txt-stop">${totFalta.size} componentes sem custo</b>: preencha nas células em vermelho. Valor digitado fica salvo.</span></div>`;
@@ -1252,10 +1257,10 @@ function estQtd(c,q){const u=umDe(c);if(u==='KG'||(!u&&/^701/.test(c)))return nu
 function estDetalhe(cod,vae=false,r=null){
   const E=M.dados.estruturas,tot=custoPeca(cod,new Set(),vae),fech=ui('est_fech',()=>new Set());
   const rows=[];
-  const anda=(c,nivel,mult,path,vis)=>{(E.arvore[c]||[]).forEach(([comp,q,perda],i)=>{const qq=q*(1+(perda||0)/100)*mult,temE=!!E.arvore[comp],key=path+'/'+i;
+  const anda=(c,nivel,mult,path,vis)=>{(E.arvore[c]||[]).forEach(([comp,q,perda],i)=>{const qPai=q;const qq=q*(1+(perda||0)/100)*mult,temE=!!E.arvore[comp],key=path+'/'+i;
     const zv=!temE&&vae&&zeraVaeso(comp),k=temE?null:custoComp(comp),cp=temE?custoPeca(comp,new Set(),vae):null;
     const unit=temE?cp.v:zv?0:(k?k.v:null);
-    rows.push({nivel,key,comp,desc:descDe(comp),q:qq,temE,zv,c:k,unit,falta:temE?cp.falta:zv?0:(k?0:1),perda});
+    rows.push({nivel,key,comp,desc:descDe(comp),q:qq,temE,zv,c:k,unit,falta:temE?cp.falta:zv?0:(k?0:1),perda,pai:c,qPai});
     if(temE&&!vis.has(comp)){const nv=new Set(vis);nv.add(comp);anda(comp,nivel+1,qq,key,nv)}})};
   anda(cod,1,1,cod,new Set([cod]));
   const vis=rows.filter(x=>![...fech].some(f=>x.key.startsWith(f+'/')));
@@ -1263,9 +1268,11 @@ function estDetalhe(cod,vae=false,r=null){
   const pct=v=>tot.v?(v/tot.v*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'–';
   const ico={cx:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',cam:'<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',bar:'<path d="M5 20V10M12 20V4M19 20v-7"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8"/>'};
   const card=(i,t,v,cls='')=>`<div class="est-card ${cls}"><span class="est-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${ico[i]}</svg></span><div><span>${t}</span><b>${v}</b></div></div>`;
-  let h=`<div class="est-in">`;
-  h+=`<div class="est-tab-box"><table class="est-tab"><thead><tr><th class="est-niv">Nível</th><th>Código</th><th>Componente / Descrição</th><th class="num">Qtd. por peça</th><th class="num">% no custo</th><th class="num">Custo unit. (R$)</th><th class="num">Custo total (R$)</th><th>Última compra</th></tr></thead><tbody>
-    <tr class="est-n0"><td class="est-niv"><span class="est-nv">0</span></td><td class="est-cod"><b>${esc(cod)}</b></td><td class="est-desc" title="${esc(descDe(cod))}"><b>${esc(descDe(cod))}</b></td><td class="num"><b>1</b> <small>un</small></td><td class="num"><b>100,00%</b></td><td class="num">–</td><td class="num"><b>${brl(tot.v)}</b></td><td></td></tr>
+  const edita=M.ui.est_edit===cod,acoes=l=>edita?`<td class="est-ac"><button type="button" class="lnk" data-estalt="${esc(l.pai)}|${esc(l.comp)}">Alterar</button> <button type="button" class="lnk txt-stop" data-estexc="${esc(l.pai)}|${esc(l.comp)}">Excluir</button></td>`:'';
+  let h=`<div class="est-in"><div class="est-edbar">${edita?`<b>Editando a estrutura</b><button type="button" class="bt bt-red" data-estinc="${esc(cod)}">+ Incluir item</button><button type="button" class="bt" data-estedit="">Concluir edição</button>`:`<button type="button" class="bt" data-estedit="${esc(cod)}">Editar estrutura</button>`}<a class="lnk" href="#estrhist">Histórico da estrutura</a></div>`;
+  if(edita&&M.ui.est_form&&M.ui.est_form.raiz===cod)h+=estForm(cod);
+  h+=`<div class="est-tab-box"><table class="est-tab"><thead><tr><th class="est-niv">Nível</th><th>Código</th><th>Componente / Descrição</th><th class="num">Consumo por peça</th><th class="num">% no custo</th><th class="num">Custo unit. (R$)</th><th class="num">Custo total (R$)</th><th>Última compra</th>${edita?'<th></th>':''}</tr></thead><tbody>
+    <tr class="est-n0"><td class="est-niv"><span class="est-nv">0</span></td><td class="est-cod"><b>${esc(cod)}</b></td><td class="est-desc" title="${esc(descDe(cod))}"><b>${esc(descDe(cod))}</b></td><td class="num"><b>1</b> <small>un</small></td><td class="num"><b>100,00%</b></td><td class="num">–</td><td class="num"><b>${brl(tot.v)}</b></td><td></td>${edita?'<td></td>':''}</tr>
     ${vis.map(l=>{const ind=`style="padding-left:${12+(l.nivel)*22}px"`,[bt,bc]=EST_TIPO(l.comp,l.temE),fe=fech.has(l.key);
       let cel;if(l.temE)cel=brl(l.unit);else if(l.zv)cel=`<span title="Caixa e master não têm custo nos produtos da Vaeso">0,00</span>`;
       else{const v=l.c?l.c.v:'',man=l.c?.origem==='manual';cel=`<input class="custo ${l.c?'':'falta'} ${man?'manual':''}" type="text" inputmode="decimal" data-custo="${esc(l.comp)}" value="${v===''?'':num(v,2)}" placeholder="preencher" aria-label="Custo unitário de ${esc(l.comp)}">`}
@@ -1273,10 +1280,72 @@ function estDetalhe(cod,vae=false,r=null){
       const ct=l.unit==null?null:l.q*l.unit;
       return `<tr class="est-n${Math.min(l.nivel,3)} ${!l.temE&&!l.c&&!l.zv?'linha-falta':''}"><td class="est-niv">${l.temE?`<button type="button" class="est-seta" data-estfech="${esc(l.key)}" aria-expanded="${!fe}" aria-label="${fe?'Abrir':'Fechar'} ${esc(l.comp)}">${fe?'›':'⌄'}</button>`:''}<span class="est-nv">${l.nivel}</span></td>
         <td class="est-cod" ${ind}>${esc(l.comp)}</td><td class="est-desc" ${ind} title="${esc(l.desc)}">${esc(l.desc)}</td>
-        <td class="num">${estQtd(l.comp,l.q)}</td><td class="num">${ct==null?'–':pct(ct)}</td><td class="num">${cel}</td><td class="num">${ct==null?'–':brl(ct)}</td><td class="small est-ult">${info}</td></tr>`}).join('')}</tbody></table>
+        <td class="num">${estQtd(l.comp,l.q)}</td><td class="num">${ct==null?'–':pct(ct)}</td><td class="num">${cel}</td><td class="num">${ct==null?'–':brl(ct)}</td><td class="small est-ult">${info}</td>${acoes(l)}</tr>`}).join('')}</tbody></table>
     <div class="est-rodape"><span>Total de itens: <b>${rows.length}</b></span><span>Níveis: <b>${niveis}</b></span>${faltam?`<span class="txt-stop">${faltam} sem custo: preencha nas células em vermelho</span>`:''}<span class="est-rod-tot">Custo MP por peça: <b>R$ ${brl(tot.v)}</b></span></div></div>
-    <p class="small muted">Quantidade e custo por 1 peça do produto acabado, com a perda da estrutura. Custo de compra da última NF na aba ENTRADAS (por data de digitação): valor sem IPI, menos ICMS, PIS 1,65% e COFINS 7,6%. Componente com estrutura própria soma os custos dele.</p>`;
+    <p class="small muted">Consumo e custo por 1 peça do produto acabado, com a perda da estrutura. Custo de compra da última NF na aba ENTRADAS (por data de digitação): valor sem IPI, menos ICMS, PIS 1,65% e COFINS 7,6%. Componente com estrutura própria soma os custos dele.</p>`;
   return h+'</div>'}
+
+/* Edição da estrutura (pedido do Chai, 09/12/2026): incluir, trocar (Alterar com outro código), excluir item e mudar consumo e perda.
+   Grava em estr_item/<pai>|<componente> {pai, comp, compDesc, un, q (por 1 unidade do pai, sem perda; MP em kg), perda, excluido, em, por}
+   e cada alteração em estr_mov (Histórico da estrutura). O item precisa estar no cadastro de produtos. */
+const ehMP=c=>{const u=umDe(c);return u==='KG'||(!u&&/^701/.test(c))};
+function estCadastro(){const E=M.dados.estruturas,m=new Map(),poe=(c,d,u)=>{c=String(c||'').trim();if(c&&!m.has(c.toUpperCase()))m.set(c.toUpperCase(),{c,d:d||'',u:u||''})};
+  for(const [c,d] of Object.entries(E.descricoes||{}))poe(c,d,E.custos[c]?.um);for(const [c,p] of Object.entries(E.produtos||{}))poe(c,p.desc);
+  for(const l of fatLinhas()||[])poe(l.cod,l.desc,l.un);
+  const j=M.dados.entradas;if(j){const C=j.colunas,ip=C.indexOf('Produto'),id=C.indexOf('Desc.Produto'),iu=C.indexOf('Unidade');for(const r of j.linhas)poe(r[ip],r[id],r[iu])}
+  return m}
+/* Estruturas que dá para editar dentro de um produto: o próprio e os componentes com estrutura */
+function estPais(raiz){const E=M.dados.estruturas,out=[raiz],vis=new Set([raiz]),anda=c=>{for(const [comp] of E.arvore[c]||[])if(E.arvore[comp]&&!vis.has(comp)){vis.add(comp);out.push(comp);anda(comp)}};anda(raiz);return out}
+function estForm(raiz){const f=M.ui.est_form,E=M.dados.estruturas,alt=f.modo==='alterar',it=alt?(E.arvore[f.pai]||[]).find(a=>String(a[0])===f.comp):null;
+  const cad=estCadastro(),comp=alt?f.comp:'',mp=alt&&ehMP(comp),qv=it?(mp?it[1]*1000:it[1]):'';
+  return `<form class="est-form" id="estForm" data-estsalva="${esc(raiz)}"><b>${alt?'Alterar item':'Incluir item'}</b>
+    <label class="campo"><span>Na estrutura de</span><select id="est_f_pai" ${alt?'disabled':''}>${estPais(raiz).map(p=>`<option value="${esc(p)}" ${p===f.pai?'selected':''}>${esc(p)} · ${esc(descDe(p))}</option>`).join('')}</select></label>
+    <label class="campo cresce"><span>Item (código do cadastro)</span><input id="est_f_comp" list="estProdList" value="${esc(comp)}" autocomplete="off" required placeholder="Digite o código ou a descrição"></label>
+    <label class="campo"><span>Consumo por unidade (g para MP)</span><input id="est_f_q" inputmode="decimal" value="${qv===''?'':(+qv).toLocaleString('pt-BR',{maximumFractionDigits:6,useGrouping:false})}" required></label>
+    <label class="campo"><span>Perda %</span><input id="est_f_perda" inputmode="decimal" value="${it?(+it[2]||0).toLocaleString('pt-BR',{maximumFractionDigits:6,useGrouping:false}):'0'}"></label>
+    <button type="submit" class="bt bt-red">Salvar</button><button type="button" class="bt" data-estfcancela>Cancelar</button>
+    <datalist id="estProdList">${[...cad.values()].map(o=>`<option value="${esc(o.c)}">${esc(o.d)}</option>`).join('')}</datalist>
+    ${alt?'<p class="small muted">Trocar o código troca o item; o consumo vale para 1 unidade do item de cima. Matéria-prima em gramas, os outros na unidade do item.</p>':'<p class="small muted">Consumo para 1 unidade do item de cima. Matéria-prima em gramas, os outros na unidade do item.</p>'}</form>`}
+const estQtxt=(c,q)=>q==null?'':ehMP(c)?num(q*1000,2)+' g':num(q,2)+' '+(umDe(c)||'un').toLowerCase();
+async function estGrava(itens,movs){const em=new Date().toISOString(),por=S.nome||S.perfil||'';
+  M.estrItem={...(M.estrItem||{})};const ids=[];
+  for(const o of itens){o.em=em;o.por=por;M.estrItem[o.pai+'|'+o.comp]=o}
+  M.estrMov={...(M.estrMov||{})};for(const m of movs){const mid=em.replace(/\D/g,'')+'-'+Math.random().toString(36).slice(2,7);Object.assign(m,{em,por,origem:'Estrutura do produto'});M.estrMov[mid]=m;ids.push(mid)}
+  estrAplica();M.ui.est_form=null;rerender();
+  if(!S.db){toast('Sem conexão com a base. A alteração não foi salva.');return}
+  try{for(const o of itens)await S.db.doc('estr_item/'+o.pai+'|'+o.comp).set(o);for(let i=0;i<movs.length;i++)await S.db.doc('estr_mov/'+ids[i]).set(movs[i]);toast('Estrutura alterada. Histórico atualizado.')}
+  catch{toast('Não foi possível gravar a alteração. Tente de novo.')}}
+async function estSalvaForm(form){const E=M.dados.estruturas,f=M.ui.est_form;if(!f)return;
+  const pai=f.modo==='alterar'?f.pai:$('est_f_pai').value,cad=estCadastro(),achado=cad.get($('est_f_comp').value.trim().toUpperCase());
+  if(!achado){toast('Item não está no cadastro de produtos. Escolha um código da lista.');return}
+  const comp=achado.c,qIn=prgDec($('est_f_q').value),perda=$('est_f_perda').value.trim()===''?0:prgDec($('est_f_perda').value);
+  if(!(isFinite(qIn)&&qIn>0)){toast('Consumo inválido: use um número maior que zero.');return}
+  if(!(isFinite(perda)&&perda>=0&&perda<100)){toast('Perda inválida.');return}
+  if(comp===pai){toast('O item não pode estar na própria estrutura.');return}
+  const contem=(a,b,v=new Set())=>{if(a===b)return true;if(v.has(a))return false;v.add(a);return (E.arvore[a]||[]).some(([c])=>contem(String(c),b,v))};
+  if(contem(comp,pai)){toast('Esse item já usa '+pai+' na estrutura dele.');return}
+  if(!umDe(comp)&&achado.u)(M.unExtra=M.unExtra||{})[comp]=String(achado.u).toUpperCase();
+  const mp=ehMP(comp),q=mp?qIn/1000:qIn,un=umDe(comp)||String(achado.u||'').toUpperCase(),ex=(E.arvore[pai]||[]).find(a=>String(a[0])===comp);
+  const base={pai,comp,compDesc:achado.d||descDe(comp),un,q,perda,excluido:false},mv=o=>({peca:pai,pecaDesc:descDe(pai),produto:f.raiz,produtoDesc:descDe(f.raiz),...o});
+  if(f.modo==='incluir'){if(ex){toast(comp+' já está nessa estrutura. Use Alterar.');return}
+    return estGrava([base],[mv({campo:'Item incluído',comp,compDesc:base.compDesc,antesTxt:'',depoisTxt:estQtxt(comp,q)+(perda?' · perda '+num(perda,2)+'%':'')})])}
+  const old=(E.arvore[pai]||[]).find(a=>String(a[0])===f.comp);if(!old){toast('Item não encontrado na estrutura.');return}
+  if(comp!==f.comp){if(ex){toast(comp+' já está nessa estrutura.');return}
+    return estGrava([{pai,comp:f.comp,compDesc:descDe(f.comp),un:umDe(f.comp),q:old[1],perda:old[2]||0,excluido:true},base],
+      [mv({campo:'Item trocado',comp:f.comp,compDesc:descDe(f.comp),antesTxt:f.comp+' · '+estQtxt(f.comp,old[1]),depoisTxt:comp+' · '+estQtxt(comp,q)})])}
+  const movs=[];if(Math.abs(old[1]-q)>Math.max(1e-12,Math.abs(old[1])*1e-6))movs.push(mv({campo:'Consumo',comp,compDesc:base.compDesc,antesTxt:estQtxt(comp,old[1]),depoisTxt:estQtxt(comp,q)}));
+  if(Math.abs((+old[2]||0)-perda)>1e-9)movs.push(mv({campo:'Perda (%)',comp,compDesc:base.compDesc,antes:+old[2]||0,depois:perda}));
+  if(!movs.length){M.ui.est_form=null;rerender();return}
+  return estGrava([base],movs)}
+document.addEventListener('submit',e=>{if(e.target.id==='estForm'){e.preventDefault();estSalvaForm(e.target)}});
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+  const ed=t.closest('[data-estedit]');if(ed){M.ui.est_edit=ed.dataset.estedit||null;M.ui.est_form=null;if(ed.dataset.estedit)carregar('entradas').then(()=>{if(M.atual==='estrutura'&&M.ui.est_form)rerender()}).catch(()=>{});rerender();return}
+  const inc=t.closest('[data-estinc]');if(inc){M.ui.est_form={modo:'incluir',raiz:inc.dataset.estinc,pai:inc.dataset.estinc};rerender();$('est_f_comp')?.focus();return}
+  const al=t.closest('[data-estalt]');if(al){const [pai,comp]=al.dataset.estalt.split('|');M.ui.est_form={modo:'alterar',raiz:M.ui.est_edit,pai,comp};rerender();$('est_f_q')?.focus();return}
+  if(t.closest('[data-estfcancela]')){M.ui.est_form=null;rerender();return}
+  const ex=t.closest('[data-estexc]');if(ex){const [pai,comp]=ex.dataset.estexc.split('|'),E=M.dados.estruturas,old=(E.arvore[pai]||[]).find(a=>String(a[0])===comp);if(!old)return;
+    if(!confirm(`Excluir ${comp} (${descDe(comp)}) da estrutura de ${pai}?`))return;
+    estGrava([{pai,comp,compDesc:descDe(comp),un:umDe(comp),q:old[1],perda:old[2]||0,excluido:true}],[{campo:'Item excluído',peca:pai,pecaDesc:descDe(pai),produto:M.ui.est_edit,produtoDesc:descDe(M.ui.est_edit),comp,compDesc:descDe(comp),antesTxt:estQtxt(comp,old[1]),depoisTxt:''}])}});
 
 /* ---------- Roteiro ---------- */
 /* Clientes de cada produto: os do produto faturado e, descendo a estrutura, os dos produtos que usam o componente. */
@@ -1294,12 +1363,20 @@ function rotLinhas(){const j=M.dados.roteiro;if(!j)return null;if(!M.rot){const 
 /* Peso, cavidades e ciclo alterados no "ver cálculo" da Programação (pedido do Chai, 04/12/2026): valem sobre a estrutura e o roteiro
    publicados em todas as telas (Estrutura do produto, Roteiro, Formação de preço, MC, Programação).
    estr_peso/<pai>|<componente> {q: kg por unidade do pai, sem perda, em, por}; estr_proc/<peça> {cav, ciclo, em, por};
-   histórico em estr_mov (Estruturas › Movimentações). */
+   histórico em estr_mov (Estruturas › Histórico da estrutura). */
 function estrAplica(){const E=M.dados.estruturas;
-  if(E){const O=M._arvOrig=M._arvOrig||{},ach=k=>{const [pai,comp]=k.split('|');return (E.arvore[pai]||[]).find(a=>String(a[0])===comp)};
-    for(const [k,q] of Object.entries(O)){const e=ach(k);if(e)e[1]=q}
-    for(const [k,o] of Object.entries(M.estrPeso||{})){const e=ach(k);if(e&&+o.q>0){if(!(k in O))O[k]=e[1];e[1]=+o.q}}}
-  M.rot=null;M._prg={}}
+  if(E){if(!M._arvBase)M._arvBase=JSON.parse(JSON.stringify(E.arvore));
+    const A=JSON.parse(JSON.stringify(M._arvBase)),P=M.estrPeso||{},ach=(pai,comp)=>(A[pai]||[]).find(a=>String(a[0])===String(comp));
+    for(const [k,o] of Object.entries(P)){const [pai,comp]=k.split('|'),e=ach(pai,comp);if(e&&+o.q>0)e[1]=+o.q}
+    /* Itens alterados na Estrutura do produto (estr_item): o peso mais recente (Programação ou Estrutura) vale */
+    M.unExtra={};
+    for(const [k,o] of Object.entries(M.estrItem||{})){const pai=String(o.pai||k.split('|')[0]),comp=String(o.comp||k.split('|')[1]);
+      if(o.compDesc&&!E.descricoes[comp]&&!E.produtos[comp])E.descricoes[comp]=o.compDesc;if(o.un)M.unExtra[comp]=String(o.un).toUpperCase();
+      if(o.excluido){if(A[pai]){A[pai]=A[pai].filter(a=>String(a[0])!==comp);if(!A[pai].length)delete A[pai]}continue}
+      let e=ach(pai,comp);if(!e){e=[comp,0,0];(A[pai]=A[pai]||[]).push(e)}
+      const pe=P[k];if(+o.q>0&&!(pe&&+pe.q>0&&String(pe.em)>String(o.em)))e[1]=+o.q;if(o.perda!=null&&o.perda!=='')e[2]=+o.perda}
+    E.arvore=A}
+  M.rot=null;M._prg={};M._cliProd=null}
 function renderRoteiro(){
   const box=$('v-roteiro');const R=rotLinhas();
   if(!R||!M.dados.estruturas){box.innerHTML=esperando('Carregando o roteiro…');Promise.all([carregar('roteiro'),carregar('estruturas')]).then(renderRoteiro).catch(()=>box.innerHTML=esperando('Não foi possível carregar o roteiro.'));return}
@@ -1585,7 +1662,7 @@ function prgModal(p,qq){const c=prgCalc(p.cod),qn=qq||1,f2=v=>v==null?'—':num(
     <p class="prg-modal-res">Quantidade programada: <b>${n0(qq)}</b> · Sugerida (caixas completas): <b>${sug!=null?n0(sug):'—'}</b> · % Pallet: <b>${c.pcsPallet?n1(qq/c.pcsPallet*100):'—'}</b>${qq?'':' <span class="muted">· valores para 1 peça</span>'}</p>
     ${linhas.length?`<div class="prg-modal-tab"><table><thead><tr><th>Componente</th><th>MP</th><th class="num">Peso (g)</th><th class="num">Consumo (kg)</th><th class="num">R$/kg</th><th class="num">Custo</th><th class="num">Cavidades</th><th class="num">Ciclo (s)</th><th class="num">Peças/h</th><th class="num">Horas</th></tr></thead><tbody>${linhas.join('')}<tr class="prg-modal-tot"><td>Total</td><td></td><td></td><td></td><td></td><td class="num">R$ ${brl(tot)}</td><td></td><td></td><td></td><td class="num">${n1(totH)}</td></tr></tbody></table></div>`:'<p class="muted">A estrutura não tem matéria-prima nem roteiro de injeção.</p>'}
     ${!c.pcsCx?'<p class="small muted">Sem peças por caixa na estrutura ou na Formação de preço.</p>':''}
-    ${linhas.length?'<p class="small muted prg-modal-nota">Peso, cavidades e ciclo alterados aqui mudam o cadastro (Estruturas) e ficam em Estruturas › Movimentações.</p>':''}</div></div>`}
+    ${linhas.length?'<p class="small muted prg-modal-nota">Peso, cavidades e ciclo alterados aqui mudam o cadastro (Estruturas) e ficam no Histórico da estrutura.</p>':''}</div></div>`}
 const prgDec=s=>{let t=String(s??'').trim().replace(/\s/g,'');if(!t)return NaN;if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return +t};
 async function prgEdita(t){const tipo=t.dataset.prged,v=prgDec(t.value),antes=t.dataset.antes===''?null:+t.dataset.antes;
   if(!(isFinite(v)&&v>0)){toast('Valor inválido: use um número maior que zero.');t.value=antes==null?'':num(antes);return}
@@ -1604,25 +1681,25 @@ async function prgEdita(t){const tipo=t.dataset.prged,v=prgDec(t.value),antes=t.
   catch{toast('Não foi possível gravar a alteração. Tente de novo.')}}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.prged)prgEdita(t)});
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.dataset?.prged){e.preventDefault();t.blur()}});
-/* ---------- Estruturas › Movimentações: quem mudou peso, cavidades e ciclo, quando, de quanto para quanto ---------- */
+/* ---------- Estruturas › Histórico da estrutura: itens incluídos, trocados e excluídos, consumo, perda, peso, cavidades e ciclo ---------- */
 function estrHistLinhas(){const q=ui('b_eh',''),campo=ui('eh_campo','todos');
   return Object.entries(M.estrMov||{}).map(([id,o])=>({id,...o})).filter(o=>(campo==='todos'||o.campo===campo)&&casa(`${o.peca} ${o.pecaDesc} ${o.comp} ${o.compDesc} ${o.por} ${o.produto} ${o.produtoDesc}`,q)).sort((a,b)=>String(b.em).localeCompare(String(a.em)))}
 const ehData=v=>{const d=new Date(v);return isNaN(d)?'':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})};
 function renderEstrHist(){const box=$('v-estrhist');
   if(!M.estrMovPronto){box.innerHTML=esperando('Carregando as movimentações…');return}
   const todos=Object.values(M.estrMov||{}),L=estrHistLinhas(),ult=todos.map(o=>o.em).sort().pop();
-  let h=`<div class="cards3">${cardK('Alterações',n0(todos.length),'peso, cavidades e ciclo','ord')}${cardK('Peças alteradas',n0(new Set(todos.map(o=>o.peca)).size),'na estrutura e no roteiro','pecas')}${cardK('Última alteração',ult?ehData(ult).slice(0,10):'–',ult?'por '+esc((todos.find(o=>o.em===ult)||{}).por||''):'nenhuma ainda','ok')}</div>
-  <div class="tools filtros">${selUI('eh_campo',[['todos','Todos'],['Peso (g)','Peso (g)'],['Cavidades','Cavidades'],['Ciclo (s)','Ciclo (s)']],'Campo')}${buscaUI('eh','Peça, componente, produto ou usuário')}<button type="button" class="bt" data-ehcsv ${L.length?'':'disabled'}>Baixar Excel</button></div>`;
-  if(!L.length)return box.innerHTML=h+esperando(todos.length?'Nenhuma movimentação com esse filtro.':'Nenhuma alteração ainda. Peso, cavidades e ciclo se alteram no "ver cálculo" da PCP › Programação.');
-  const v=(x,c)=>x==null||x===''?'–':num(x,c==='Cavidades'?0:2);
-  h+=`<section class="nfa-painel"><div class="scroll"><table class="eh-tab"><thead><tr><th>Data e hora</th><th>Usuário</th><th>Campo</th><th>Peça</th><th>Componente</th><th class="num">Antes</th><th class="num">Depois</th><th>Produto na programação</th><th>Origem</th></tr></thead><tbody>${L.map(o=>`<tr>
+  let h=`<div class="cards3">${cardK('Alterações',n0(todos.length),'itens, consumo, peso, cavidades e ciclo','ord')}${cardK('Peças alteradas',n0(new Set(todos.map(o=>o.peca)).size),'na estrutura e no roteiro','pecas')}${cardK('Última alteração',ult?ehData(ult).slice(0,10):'–',ult?'por '+esc((todos.find(o=>o.em===ult)||{}).por||''):'nenhuma ainda','ok')}</div>
+  <div class="tools filtros">${selUI('eh_campo',[['todos','Todos'],...['Item incluído','Item trocado','Item excluído','Consumo','Perda (%)','Peso (g)','Cavidades','Ciclo (s)'].map(c=>[c,c])],'Campo')}${buscaUI('eh','Peça, componente, produto ou usuário')}<button type="button" class="bt" data-ehcsv ${L.length?'':'disabled'}>Baixar Excel</button></div>`;
+  if(!L.length)return box.innerHTML=h+esperando(todos.length?'Nenhuma movimentação com esse filtro.':'Nenhuma alteração ainda. Itens e consumo se alteram em Estrutura do produto (Editar estrutura); peso, cavidades e ciclo também no "ver cálculo" da PCP › Programação.');
+  const v=(x,c)=>x==null||x===''?'–':num(x,c==='Cavidades'?0:2),vt=(o,k)=>o[k+'Txt']!=null?(o[k+'Txt']?esc(o[k+'Txt']):'–'):v(o[k],o.campo);
+  h+=`<section class="nfa-painel"><div class="scroll"><table class="eh-tab"><thead><tr><th>Data e hora</th><th>Usuário</th><th>Campo</th><th>Peça</th><th>Componente</th><th class="num">Antes</th><th class="num">Depois</th><th>Produto</th><th>Origem</th></tr></thead><tbody>${L.map(o=>`<tr>
     <td class="nowrap">${ehData(o.em)}</td><td>${esc(o.por||'–')}</td><td><span class="pill p-info">${esc(o.campo)}</span></td>
     <td><span class="mono">${esc(o.peca)}</span> <span class="small muted">${esc(o.pecaDesc||'')}</span></td><td>${o.comp?`<span class="mono">${esc(o.comp)}</span> <span class="small muted">${esc(o.compDesc||'')}</span>`:'<span class="muted">–</span>'}</td>
-    <td class="num">${v(o.antes,o.campo)}</td><td class="num"><b>${v(o.depois,o.campo)}</b></td><td>${o.produto?`<span class="mono">${esc(o.produto)}</span>`:'–'}</td><td class="small">${esc(o.origem||'')}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <td class="num">${vt(o,'antes')}</td><td class="num"><b>${vt(o,'depois')}</b></td><td>${o.produto?`<span class="mono">${esc(o.produto)}</span>`:'–'}</td><td class="small">${esc(o.origem||'')}</td></tr>`).join('')}</tbody></table></div></section>`;
   box.innerHTML=h}
 document.addEventListener('click',e=>{if(!e.target.closest?.('[data-ehcsv]'))return;
-  const L=[['Data e hora','Usuário','Campo','Peça','Descrição da peça','Componente','Descrição do componente','Antes','Depois','Produto na programação','Origem'].map(prgCsvV).join(';')];
-  for(const o of estrHistLinhas())L.push([ehData(o.em),o.por||'',o.campo,o.peca,o.pecaDesc||'',o.comp||'',o.compDesc||'',o.antes??'',o.depois??'',o.produto||'',o.origem||''].map(prgCsvV).join(';'));
+  const L=[['Data e hora','Usuário','Campo','Peça','Descrição da peça','Componente','Descrição do componente','Antes','Depois','Produto','Origem'].map(prgCsvV).join(';')];
+  for(const o of estrHistLinhas())L.push([ehData(o.em),o.por||'',o.campo,o.peca,o.pecaDesc||'',o.comp||'',o.compDesc||'',o.antesTxt??o.antes??'',o.depoisTxt??o.depois??'',o.produto||'',o.origem||''].map(prgCsvV).join(';'));
   baixaCsv('movimentacoes-estruturas.csv','\ufeff'+L.join('\r\n'))});
 const prgVazio={itens:[],mp:[],inj:[],linhas:[],kg:0,h:0};
 function prgTabelasNec(N,editTipo){
@@ -1853,6 +1930,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.mb){M.ui['b
   const estrFoco=()=>document.activeElement?.dataset?.prged||document.activeElement?.dataset?.prgq;
   S.db.collection('estr_peso').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.estrPeso=o;estrAplica();if(['estrutura','roteiro','formacao','fpvenda','mc','pcpprog'].includes(M.atual)&&!estrFoco())rerender()},()=>{});
   S.db.collection('estr_proc').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.estrProc=o;estrAplica();if(['estrutura','roteiro','formacao','fpvenda','mc','pcpprog'].includes(M.atual)&&!estrFoco())rerender()},()=>{});
+  S.db.collection('estr_item').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.estrItem=o;estrAplica();if(['estrutura','roteiro','formacao','fpvenda','mc','pcpprog'].includes(M.atual)&&!estrFoco()&&!document.activeElement?.closest?.('#estForm'))rerender()},()=>{});
   S.db.collection('estr_mov').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.estrMov=o;M.estrMovPronto=true;if(M.atual==='estrhist')rerender()},()=>{M.estrMovPronto=true;if(M.atual==='estrhist')rerender()});
   S.db.collection('pcp_mptipo').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.prgTipos=o;if(M.atual==='pcpprog'&&!document.activeElement?.dataset?.prgq&&document.activeElement?.id!=='prg_nome')rerender()},()=>{});
   S.db.collection('vaeso_rom').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.vxRom=o;if(M.atual==='pcpvaeso'&&!M.vxPainelAtivo())rerender()},()=>{});
