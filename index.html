@@ -1026,6 +1026,7 @@ body{background:var(--bg)}
   <section id="v-pcpvaeso" class="section" hidden></section>
   <section id="v-pcpprog" class="section" hidden></section>
   <section id="v-pcpmapa" class="section" hidden></section>
+  <section id="v-pcpqual" class="section" hidden></section>
   <section id="v-config" class="section" hidden></section>
   <section id="v-bloqueio" class="section" hidden></section>
 </div>
@@ -1139,7 +1140,7 @@ const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Cl
   ['suprimentos','Suprimentos',[['-','Entradas'],['nfe','NF-e'],['custonf','Custo NF entrada'],
     ['-','Estruturas'],['estrutura','Estrutura do produto'],['roteiro','Roteiro'],['estrhist','Histórico da estrutura'],['formacao','Formação de preço'],
     ['-','Estoque'],['estoque','Estoque'],['estmov','Movimentações do estoque']]],
-  ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso'],['pcpprog','Programação'],['pcpmapa','MAPA PKS']]],
+  ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso'],['pcpprog','Programação'],['pcpqual','Qualidade'],['pcpmapa','MAPA PKS']]],
   ['comercial','Comercial',[['orcamentos','Orçamentos'],['orcaudit','Auditoria']]],
   ['faturamento','Faturamento',[['faturamento','Faturamento'],['fpvenda','Formação de preço'],['tabpreco','Tabela de preços']]],
   ['contabilidade','Contabilidade',[['mc','MC'],['dre','DRE']]],
@@ -1267,7 +1268,10 @@ const REGRAS=[
  ['PCP',['A Vaeso cria as ordens; o PKS recebe e aponta a produção (Igual, Menos ou Mais), que vai direto para a Vaeso.',
    'Produzido igual ou acima da ordem finaliza a linha; abaixo, pergunta se encerra ou continua aberta.',
    'Liberar etiquetas é permissão própria (Configurações › Setores).',
-   'A OP da PKS (Protheus) amarrada à linha da ordem vale sobre a informada pela Vaeso.']],
+   'A OP da PKS (Protheus) amarrada à linha da ordem vale sobre a informada pela Vaeso.',
+   'Qualidade: as inspeções e perdas vêm da planilha da qualidade da injeção (app da qualidade no Google), lida sozinha a cada 10 minutos. A tela só mostra; corrigir é na planilha.',
+   'Perda da inspeção = soma dos refugos por tipo; sem refugo lançado, as peças reprovadas. % de perda = perdas ÷ (aprovadas + perdas).',
+   'A inspeção entra no mês da data de liberação e se liga à OP da PKS pelos 6 primeiros dígitos da ordem de produção da planilha.']],
  ['Faturamento e margem',['Faturamento e MC contam só CFOP de receita.',
    'MC % = MC ÷ receita líquida (faturamento menos ICMS, PIS e COFINS).',
    'Formação de preço: ICMS por dentro; PIS e COFINS sobre o preço menos ICMS; hora máquina padrão R$ 70.']],
@@ -1802,6 +1806,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=a6d8e5efff"></script>
+<script src="modulos.js?v=8970e95a1e"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>

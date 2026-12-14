@@ -1804,7 +1804,73 @@ document.addEventListener('click',e=>{const t=e.target.closest?.('[data-mapa],[d
   if(a==='lista'){M.mapaListaAb=!M.mapaListaAb;mapaLista()}else if(a==='geral'||a==='reuniao'){m.vista(a);mapaGal()}else if(a==='mais')m.zoom(0.7);else if(a==='menos')m.zoom(1.4);
   else if(a==='fechar'){M.mapaSel=null;m.escolher(null);mapaLista();mapaFicha()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.mapaListaAb){M.mapaListaAb=false;mapaLista()}});
-const RENDER={tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,pcpmapa:renderPcpMapa,estrhist:renderEstrHist,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
+/* ---------- PCP › Qualidade (pedido do Chai, 14/12/2026) ----------
+   Inspeções e perdas da planilha de qualidade da injeção ("Inpeção Final - PKS", app AppSheet). O Apps Script do Chai
+   (pks-web/qualidade/sincronizar.gs) envia a cada 10 min para pks.qual_receber: qual_mes/<AAAA-MM> {linhas} e qual_cad/{cadastros,sync}.
+   Perda da inspeção = soma dos refugos por tipo; sem refugo lançado, as Peças Reprovadas. % perda = perdas ÷ (aprovadas + perdas).
+   A OP da planilha tem 11 dígitos (OP 6 + item 2 + sequência 3): os 6 primeiros ligam à OP da PKS (pcp_op, ordens Vaeso, pcp_ops.json). */
+function qualSub(){if(M.qualSub||!S.db)return;M.qualSub=true;
+  S.db.collection('qual_mes').onSnapshot(s=>{const L=[];s.docs.forEach(d=>(d.data().linhas||[]).forEach(r=>L.push(r)));M.qualLin=L;M.qualPronto=true;if(M.atual==='pcpqual')rerender()},()=>{M.qualPronto=true;if(M.atual==='pcpqual')rerender()});
+  S.db.collection('qual_cad').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.qualCad=o;if(M.atual==='pcpqual')rerender()},()=>{});
+  carregar('pcp_ops').then(()=>{if(M.atual==='pcpqual')rerender()}).catch(()=>{})}
+const qualOp6=op=>{const s=String(op||'').replace(/\D/g,'');return s.length>=9?s.slice(0,6):s};
+function qualOps(){const m={};
+  for(const o of (M.dados.pcp_ops?.ops||[]))m[o.numero]={cod:o.produto||'',desc:o.descricao||'',cli:o.cliente||''};
+  for(const o of Object.values(M.vxOps||{}))for(const it of o.itens||[]){const op=(M.vxOpPks||{})[o.id+'|'+it.produto_id]?.op||it.op_pks;if(!op)continue;
+    const k=qualOp6(op);m[k]={...(m[k]||{}),cod:it.sku||m[k]?.cod||'',desc:it.descricao||m[k]?.desc||'',cli:'Vaeso',oc:vxNumero(o)}}
+  return m}
+function qualLinhas(){const C=M.qualCad?.cadastros||{},maq=C.maquinas||{},ops=qualOps();
+  return (M.qualLin||[]).map(r=>{const refq=(r.ref||[]).reduce((a,x)=>a+(+x[1]||0),0),perda=refq||(+r.rp||0),op6=qualOp6(r.op),o=ops[op6]||{};
+    return {...r,ap:+r.ap||0,perda,semTipo:!refq&&perda>0,op6,maqN:maq[r.maq]?'Máquina '+maq[r.maq]:(r.maq||'–'),cod:r.cod||o.cod||'',desc:o.desc||'',cli:o.cli||'',oc:o.oc||''}})}
+const qualPct=(p,a)=>p+a>0?p/(p+a):NaN;
+const qualRefTxt=r=>{const T=M.qualCad?.cadastros?.refugos||{};return (r.ref||[]).map(([c,q])=>`${T[c]||'Cód. '+c}: ${num(q,0)}`).join(' · ')||(r.semTipo?'Reprovadas: '+num(r.perda,0):'')};
+function renderPcpQual(){
+  const box=$('v-pcpqual');qualSub();
+  if(!M.qualPronto){box.innerHTML=esperando(S.db?'Carregando as inspeções da qualidade…':'Sem conexão com a base.');return}
+  ui('per_qual',()=>({de:hojeISO.slice(0,8)+'01',ate:hojeISO,modo:'mes'}));
+  const T=qualLinhas(),sync=M.qualCad?.sync,maqs=[...new Set(T.map(r=>r.maqN))].sort(COLL.compare);
+  const mq=ui('qual_maq','todos'),q=ui('b_qual',''),vis=ui('qual_vis','op');
+  const R=T.filter(r=>r.d&&noPeriodo('qual',r.d)&&(mq==='todos'||r.maqN===mq)&&casa(`${r.op} ${r.cod} ${r.desc} ${r.cli} ${r.oc} ${r.insp} ${r.maqN}`,q));
+  const ap=R.reduce((a,r)=>a+r.ap,0),pe=R.reduce((a,r)=>a+r.perda,0);
+  const atual=sync?.em?new Date(sync.em):null,velho=atual&&Date.now()-atual>40*6e4;
+  const n0=v=>num(v,0),pc=v=>isFinite(v)?pct(v):'–';
+  let cols,rows,opt;
+  if(vis==='op'){const g={};for(const r of R){const k=r.op6||'(sem OP)',x=g[k]=g[k]||{op:k,cod:r.cod,desc:r.desc,cli:r.cli,oc:r.oc,maqs:new Set(),n:0,ap:0,perda:0,ult:''};
+      x.n++;x.ap+=r.ap;x.perda+=r.perda;x.maqs.add(r.maqN);if(r.d>x.ult)x.ult=r.d;if(!x.cod&&r.cod)x.cod=r.cod}
+    rows=Object.values(g).map(x=>({...x,maqs:[...x.maqs].join(', '),pc:qualPct(x.perda,x.ap)}));const ab=ui('qual_ab','');
+    cols=[{k:'op',l:'OP',cls:()=>'mono'},{k:'cod',l:'Produto',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:x=>`<span title="${esc(x.desc)}">${esc(x.desc||'–')}</span>`},
+      {k:'cli',l:'Cliente',f:x=>esc([x.cli,x.oc].filter(Boolean).join(' · ')||'–')},{k:'maqs',l:'Máquina'},{k:'n',l:'Inspeções',num:1,f:x=>n0(x.n)},
+      {k:'ap',l:'Aprovadas',num:1,f:x=>n0(x.ap)},{k:'perda',l:'Perdas',num:1,f:x=>n0(x.perda)},{k:'pc',l:'% perda',num:1,v:x=>isFinite(x.pc)?x.pc:-1,f:x=>pc(x.pc)},{k:'ult',l:'Última inspeção',f:x=>dt(x.ult)}];
+    opt={ordem:'ult',desc:true,linha:x=>` data-qualop="${esc(x.op)}" class="row" tabindex="0" aria-expanded="${ab===x.op}" title="Ver as inspeções da OP"`,
+      depois:x=>ab!==x.op?'':`<tr class="detail"><td colspan="10">${qualDet(R.filter(r=>(r.op6||'(sem OP)')===x.op))}</td></tr>`}}
+  else if(vis==='defeito'){const Tp=M.qualCad?.cadastros?.refugos||{},g={};
+    for(const r of R){for(const [c,qq] of r.ref||[]){const x=g[c]=g[c]||{cod:c,tipo:Tp[c]||'Cód. '+c,q:0,n:0};x.q+=+qq||0;x.n++}
+      if(r.semTipo){const x=g['-']=g['-']||{cod:'–',tipo:'Reprovadas sem tipo de refugo',q:0,n:0};x.q+=r.perda;x.n++}}
+    rows=Object.values(g).map(x=>({...x,pc:pe?x.q/pe:NaN}));
+    cols=[{k:'cod',l:'Código',cls:()=>'mono'},{k:'tipo',l:'Defeito'},{k:'n',l:'Inspeções',num:1,f:x=>n0(x.n)},{k:'q',l:'Perdas',num:1,f:x=>n0(x.q)},{k:'pc',l:'% das perdas',num:1,f:x=>pc(x.pc)}];opt={ordem:'q',desc:true}}
+  else if(vis==='maq'){const g={};for(const r of R){const x=g[r.maqN]=g[r.maqN]||{maq:r.maqN,n:0,ap:0,perda:0,ops:new Set()};x.n++;x.ap+=r.ap;x.perda+=r.perda;if(r.op6)x.ops.add(r.op6)}
+    rows=Object.values(g).map(x=>({...x,ops:x.ops.size,pc:qualPct(x.perda,x.ap)}));
+    cols=[{k:'maq',l:'Máquina'},{k:'ops',l:'OPs',num:1,f:x=>n0(x.ops)},{k:'n',l:'Inspeções',num:1,f:x=>n0(x.n)},{k:'ap',l:'Aprovadas',num:1,f:x=>n0(x.ap)},{k:'perda',l:'Perdas',num:1,f:x=>n0(x.perda)},{k:'pc',l:'% perda',num:1,v:x=>isFinite(x.pc)?x.pc:-1,f:x=>pc(x.pc)}];opt={ordem:'maq'}}
+  else{rows=R;cols=qualColsInsp(true);opt={ordem:'d',desc:true}}
+  M._qualExport={nome:'qualidade-'+({op:'por-op',defeito:'por-defeito',maq:'por-maquina',insp:'inspecoes'}[vis]||vis),cols,rows};
+  box.innerHTML=`<div class="cards3">${cardK('Inspeções',n0(R.length),new Set(R.map(r=>r.op6).filter(Boolean)).size+' OPs','ord')}${cardK('Peças aprovadas',n0(ap),'','ok')}${cardK('Perdas',n0(pe),'peças refugadas ou reprovadas','alerta')}${cardK('% de perda',pc(qualPct(pe,ap)),'perdas ÷ (aprovadas + perdas)','pct')}</div>
+  <div class="tools filtros">${periodoUI('qual')}${selUI('qual_maq',[['todos','Todas'],...maqs.map(m=>[m,m])],'Máquina')}${buscaUI('qual','OP, produto, cliente ou inspetora')}</div>
+  <div class="tools"><div class="seg" role="group" aria-label="Visão">${[['op','Por OP'],['defeito','Por defeito'],['maq','Por máquina'],['insp','Inspeções']].map(([k,l])=>`<button type="button" data-uiset="qual_vis" data-v="${k}" aria-pressed="${vis===k}">${l}</button>`).join('')}</div>
+    <button type="button" class="act" data-qualcsv="1">Excel</button><span class="small ${velho?'neg':'muted'}">${atual?'Planilha da qualidade lida em '+atual.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(velho?' · leitura atrasada: confira o Apps Script':''):'A planilha da qualidade ainda não foi lida.'}</span></div>`+
+  tabela('qual_'+vis,cols,rows,{...opt,porPagina:50,cls:'compacto fit',vazio:T.length?'Nenhuma inspeção com esse filtro.':'Ainda não chegaram inspeções da planilha da qualidade.'});
+}
+function qualColsInsp(comOp){return [{k:'d',l:'Data',v:r=>r.d+r.t,f:r=>dt(r.d)},{k:'t',l:'Turno'},{k:'maqN',l:'Máquina'},...(comOp?[{k:'op',l:'OP',cls:()=>'mono'},{k:'cod',l:'Produto',cls:()=>'mono'}]:[]),
+  {k:'insp',l:'Inspetora'},{k:'ap',l:'Aprovadas',num:1,f:r=>num(r.ap,0)},{k:'perda',l:'Perdas',num:1,f:r=>num(r.perda,0)},{k:'ref',l:'Defeitos',v:qualRefTxt,cls:()=>'trunca',f:r=>{const t=qualRefTxt(r);return `<span title="${esc(t)}">${esc(t||'–')}</span>`}},
+  {k:'st',l:'Status',f:r=>r.st?`<span class="pill ${/aprovad/i.test(r.st)?'p-done':/LC|condicional/i.test(r.st)?'p-warn':'p-open'}">${esc(r.st)}</span>`:'–'}]}
+function qualDet(L){const cols=qualColsInsp(false);L=[...L].sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));
+  return `<table class="compacto"><thead><tr>${cols.map(c=>`<th class="${c.num?'num':''}">${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${L.map(r=>`<tr>${cols.map(c=>`<td class="${c.num?'num':''} ${c.cls?c.cls(r):''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-qualop],[data-qualcsv]');if(!t||M.atual!=='pcpqual')return;
+  if(t.dataset.qualop!==undefined){M.ui.qual_ab=M.ui.qual_ab===t.dataset.qualop?'':t.dataset.qualop;rerender();return}
+  const x=M._qualExport;if(!x)return;const tira=s=>String(s??'').replace(/<[^>]*>/g,'');
+  const lin=[x.cols.map(c=>c.l).join(';'),...x.rows.map(r=>x.cols.map(c=>{const v=c.k==='ref'?qualRefTxt(r):c.k==='d'||c.k==='ult'?dt(r[c.k]):c.k==='pc'?(isFinite(r.pc)?r.pc*100:''):r[c.k];
+    return typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):'"'+tira(v).replace(/"/g,'""')+'"'}).join(';'))];
+  baixaCsv(x.nome+'.csv',String.fromCharCode(65279)+lin.join(String.fromCharCode(13,10)))});
+const RENDER={pcpqual:renderPcpQual,tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,pcpmapa:renderPcpMapa,estrhist:renderEstrHist,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
 /* Telas em arquivo próprio (ex.: comercial.js) se registram aqui e usam os mesmos utilitários. */
 M.registrar=(t,f)=>{RENDER[t]=f;if(M.atual===t)f()};Object.assign(M,{cardK,KICO,brl,num,pct,COLL,esperando,baixaCsv,ui,hojeISO});
 M.atual=null;
