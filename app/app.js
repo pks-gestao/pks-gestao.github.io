@@ -323,7 +323,7 @@ const QT={'Manhã':1,'Tarde':2,'Noite':3};
 const nk=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
 const qMeta=()=>{const v=+(ST.qcfg?.metaRefugo);return isFinite(v)&&v>0&&v<1?v:0.02};
 const qRuim=p=>isFinite(p)&&p>qMeta();
-const qPct=v=>isFinite(v)?F1.format(v*100)+'%':'–';
+const qPct=v=>isFinite(v)?F1.format(v*100)+'%':'–',qMetaTxt=()=>nf(0,1).format(qMeta()*100)+'%';
 const qDiv=(a,b)=>b>0?a/b:NaN;
 const qNomeDia=d=>d===HOJE?'hoje':d===somaDias(HOJE,-1)?'ontem':DIAS[isoDe(d).getDay()]+', '+ddmm(d);
 function qMes(m){if(ST.qmes[m]!==undefined||!ST.db)return;ST.qmes[m]=null;
@@ -348,7 +348,7 @@ const qRefTxt=r=>{const T=ST.qcad?.refugos||{};return (r.ref||[]).map(([c,v])=>(
 const qMaqOrd=(a,b)=>a.localeCompare(b,'pt-BR',{numeric:true});
 function qInicio(){const L=qLinhas(HOJE,HOJE);if(!L)return '';if(!L.length)return 'Nenhum apontamento hoje';const s=qSoma(L);return `Hoje: ${n0(s.prod)} peças · refugo ${qPct(s.pr)}`}
 function telaQual(){
-  const box=$('tela'),q=ST.q,[de,ate]=qPeriodo(),meta=qMeta();
+  const box=$('tela'),q=ST.q,[de,ate]=qPeriodo();
   const sync=ST.qsync?.em,velho=sync&&Date.now()-new Date(sync)>40*6e4;
   const meio=`<label class="mes qdata">${svg('cal','ic-mes')}<input type="date" id="qDia" value="${q.dia}" max="${HOJE}" aria-label="Dia"><span>${esc(qNomeDia(q.dia))}</span></label>`;
   const cab=topo(false,sync?`<span class="${velho?'neg':''}">Planilha lida em ${quandoTxt(sync)}${velho?' · leitura atrasada':''}</span>`:'',meio)+
@@ -357,13 +357,13 @@ function telaQual(){
   if(!L){box.innerHTML=cab+esperando('Carregando os apontamentos da qualidade…');return}
   const s=qSoma(L),D=qDefs(L),top=D[0],maqs=new Set(L.map(r=>r.maqN)).size;
   const tit=q.modo==='dia'?(q.dia===HOJE?'Produção de hoje':'Produção de '+qNomeDia(q.dia)):q.modo==='sem'?`Produção de ${ddmm(de)} a ${ddmm(ate)}`:`Produção de ${MESES[+de.slice(5,7)-1].toLowerCase()}${ate<fimMes(de.slice(0,7))?' até '+ddmm(ate):''}`;
-  let h=cab+`<section class="heroi"><span class="olho">${esc(tit)}</span><b>${n0(s.prod)}<small>peças</small></b><span class="pilula">Boas <strong>${qPct(s.pb)}</strong> · Refugo <i class="${qRuim(s.pr)?'neg':'ok'}">${qPct(s.pr)}</i> · meta ${qPct(meta)}</span></section>`;
+  let h=cab+`<section class="heroi"><span class="olho">${esc(tit)}</span><b>${n0(s.prod)}<small>peças</small></b><span class="pilula">Boas <strong>${qPct(s.pb)}</strong> · Refugo <i class="${qRuim(s.pr)?'neg':'ok'}">${qPct(s.pr)}</i> · meta ${qMetaTxt()}</span></section>`;
   if(!L.length){
     const ult=Object.values(ST.qmes).filter(Boolean).flat().map(r=>r.d).filter(d=>d&&d<de).sort().pop();
     if(!ult)qMes(mesMais(de.slice(0,7),-1));
-    box.innerHTML=h+`<section class="cartao"><p class="mudo">Nenhum apontamento ${q.modo==='dia'?(q.dia===HOJE?'hoje ainda':'em '+qNomeDia(q.dia)):'no período'}.</p>${ult?`<button type="button" class="ac prim" data-qvai="${ult}">Ver ${esc(qNomeDia(ult))}</button>`:''}</section>`;return}
+    box.innerHTML=h+`<section class="cartao"><p class="mudo">Nenhum apontamento ${q.modo==='dia'?(q.dia===HOJE?'hoje ainda':q.dia===somaDias(HOJE,-1)?'ontem':'em '+qNomeDia(q.dia)):'no período'}.</p>${ult?`<button type="button" class="ac prim" data-qvai="${ult}">Ver ${esc(qNomeDia(ult))}</button>`:''}</section>`;return}
   h+=`<div class="kpis"><div class="kpi c1"><span>Peças boas</span><b>${n0(s.ap)}</b><small>${qPct(s.pb)} da produção</small></div>
-    <div class="kpi c2"><span>Refugo</span><b class="${qRuim(s.pr)?'neg':''}">${n0(s.pe)}</b><small>${qPct(s.pr)} · meta ${qPct(meta)}</small></div>
+    <div class="kpi c2"><span>Refugo</span><b class="${qRuim(s.pr)?'neg':''}">${n0(s.pe)}</b><small>${qPct(s.pr)} · meta ${qMetaTxt()}</small></div>
     <div class="kpi c3"><span>Apontamentos</span><b>${n0(s.n)}</b><small>${pl(maqs,'máquina','máquinas')}</small></div>
     <div class="kpi c4"><span>Principal defeito</span><b class="txt">${top?esc(top.nome):'Nenhum'}</b>${top?`<small>${pl(top.q,'peça','peças')} · ${qPct(top.q/s.pe)} do refugo</small>`:''}</div></div>`;
   /* Por dia (7 dias e Mês): tocar no dia abre o dia */
