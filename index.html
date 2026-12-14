@@ -1311,7 +1311,7 @@ const REGRAS=[
    '% de peças boas = boas ÷ produção; % de refugo = refugo ÷ produção.',
    'A inspeção entra no dia da data de liberação. O item é o código do produto da planilha; descrição e cliente vêm das estruturas e do faturamento, ou da OP da PKS quando o código não é conhecido.',
    'Gráficos por dia até 62 dias de período; acima disso, por mês.',
-   'Meta de refugo: definida no Indicadores (padrão 1%). Acima dela, o número fica em vermelho em todas as telas.',
+   'Meta de refugo: uma só para toda a fábrica, editável no Indicadores (padrão 2%). Acima dela, o número fica em vermelho em todas as telas.',
    'Os cartões comparam com o período anterior do mesmo tamanho, logo antes do escolhido, com os mesmos filtros.',
    'Toda linha abre o detalhe ao clicar. Colunas e painéis do Indicadores levam à tela com o detalhe aberto.',
    'Apontamento sem quantidade de peças não entra na produção; aparece em Apontamentos › Sem quantidade para conferir na planilha.']],
@@ -1849,6 +1849,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=75b71ad635"></script>
+<script src="modulos.js?v=cf751cd500"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>

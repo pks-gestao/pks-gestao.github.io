@@ -1808,7 +1808,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.mapaListaAb){M.ma
    Apontamentos da planilha de qualidade da injeção ("Inpeção Final - PKS", app AppSheet). O Apps Script do Chai
    (pks-web/qualidade/sincronizar.gs) envia a cada 10 min para pks.qual_receber: qual_mes/<AAAA-MM> {linhas} e qual_cad/{cadastros,sync}.
    Produção = peças boas (aprovadas) + refugo. Refugo do apontamento = soma dos refugos por tipo; sem refugo lançado, as Peças Reprovadas.
-   % boas = boas ÷ produção; % refugo = refugo ÷ produção. Meta de refugo em config/qualidade.metaRefugo (fração; padrão 1%):
+   % boas = boas ÷ produção; % refugo = refugo ÷ produção. Meta de refugo em config/qualidade.metaRefugo (fração; padrão 2%, pedido do Chai):
    acima dela, o número fica em vermelho em todas as telas.
    Item = Código do Produto da planilha (o mesmo código da PKS); descrição e clientes das estruturas (produto acabado e componentes,
    com os clientes do produto acabado) e do faturamento (CFOP de receita). Sem código conhecido, o cliente vem da OP
@@ -1823,7 +1823,7 @@ function qualSub(){if(M.qualSub||!S.db)return;M.qualSub=true;
   S.db.collection('qual_cad').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.qualCad=o;re()},()=>{});
   S.db.doc('config/qualidade').onSnapshot(s=>{M.qualCfg=s.exists?s.data():{};if(QUAL_TELAS.includes(M.atual)&&!qualFoco())rerender()},()=>{});
   for(const n of ['pcp_ops','estruturas','faturamento'])carregar(n).then(re).catch(()=>{})}
-const qualMeta=()=>{const v=+(M.qualCfg?.metaRefugo);return isFinite(v)&&v>0&&v<1?v:0.01};
+const qualMeta=()=>{const v=+(M.qualCfg?.metaRefugo);return isFinite(v)&&v>0&&v<1?v:0.02};
 const qualRuim=pr=>isFinite(pr)&&pr>qualMeta();
 const qualOp6=op=>{const s=String(op||'').replace(/\D/g,'');return s.length>=9?s.slice(0,6):s};
 const qualNk=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
