@@ -979,6 +979,24 @@ body{background:var(--bg)}
 .regras{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
 .regra h3{margin:0 0 8px;font:700 15px var(--body)}.regra ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px;line-height:1.45}
 /* Módulo Qualidade (14/12/2026) */
+.card-k b.q-txt{font-size:19px;line-height:1.25;white-space:normal}
+.fat-graf.q-ref .nfa-bar.q-ok i{background:linear-gradient(180deg,#a3a8b0,#767b83)}
+.fat-graf .nfa-bar[data-qdia]{cursor:pointer}.fat-graf .nfa-bar[data-qdia]:hover i,.fat-graf .nfa-bar[data-qdia]:focus-visible i{filter:brightness(1.15)}
+.q-nota{margin-left:auto}.q-nota2{margin:-6px 0 6px}
+.q-li[data-qir]{cursor:pointer}.q-li[data-qir]:hover .q-nome,.q-li[data-qir]:focus-visible .q-nome{color:var(--red)}
+.q-meta input{width:80px}
+.q-mapa .q-leg{margin:0 0 10px}
+.q-mapa th.q-c{text-align:center;min-width:40px}
+.q-mapa td.q-c{text-align:center;font:600 12px var(--body);min-width:40px;padding:6px 3px;white-space:nowrap}
+.q-c-bom{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.q-c-ruim{background:color-mix(in srgb,#d71f26 16%,transparent);color:#b3171d}
+:root[data-theme="dark"] .q-c-ruim{color:#ff8a8f}
+.q-sub{padding:6px 4px 10px}.q-sub table{width:100%}
+tr.q-nok td,tr[data-nok] td{background:color-mix(in srgb,#d71f26 6%,transparent)}
+.q-ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 18px;margin:8px 6px 12px}
+.q-ficha dt{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}.q-ficha dd{margin:2px 0 0;font-weight:600;font-size:13.5px}
+.q-barra{display:inline-block;min-width:64px;padding:1px 4px;background:linear-gradient(90deg,color-mix(in srgb,#d71f26 18%,transparent) var(--w),transparent var(--w));border-radius:3px}
+.q-aviso{margin:0 0 8px}
 .q-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:18px}
 .q-lista{display:flex;flex-direction:column}
 .q-li{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(60px,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -1157,7 +1175,7 @@ const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Cl
     ['-','Estruturas'],['estrutura','Estrutura do produto'],['roteiro','Roteiro'],['estrhist','Histórico da estrutura'],['formacao','Formação de preço'],
     ['-','Estoque'],['estoque','Estoque'],['estmov','Movimentações do estoque']]],
   ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso'],['pcpprog','Programação'],['pcpmapa','MAPA PKS']]],
-  ['qualidade','Qualidade',[['qualind','Indicadores'],['qualprod','Produção'],['qualdef','Defeitos'],['pcpqual','Inspeções']]],
+  ['qualidade','Qualidade',[['qualind','Indicadores'],['qualprod','Produção'],['qualdef','Defeitos'],['pcpqual','Apontamentos']]],
   ['comercial','Comercial',[['orcamentos','Orçamentos'],['orcaudit','Auditoria']]],
   ['faturamento','Faturamento',[['faturamento','Faturamento'],['fpvenda','Formação de preço'],['tabpreco','Tabela de preços']]],
   ['contabilidade','Contabilidade',[['mc','MC'],['dre','DRE']]],
@@ -1286,11 +1304,15 @@ const REGRAS=[
    'Produzido igual ou acima da ordem finaliza a linha; abaixo, pergunta se encerra ou continua aberta.',
    'Liberar etiquetas é permissão própria (Configurações › Setores).',
    'A OP da PKS (Protheus) amarrada à linha da ordem vale sobre a informada pela Vaeso.']],
- ['Qualidade',['As inspeções e perdas vêm da planilha da qualidade da injeção (app da qualidade no Google), lida sozinha a cada 10 minutos. O sistema só mostra; corrigir é na planilha.',
+ ['Qualidade',['Os apontamentos de produção e refugo vêm da planilha da qualidade da injeção (app da qualidade no Google), lida sozinha a cada 10 minutos. O sistema só mostra; corrigir é na planilha.',
    'Produção = peças boas (aprovadas) + refugo. Refugo da inspeção = soma dos refugos por tipo; sem refugo lançado, as peças reprovadas.',
    '% de peças boas = boas ÷ produção; % de refugo = refugo ÷ produção.',
    'A inspeção entra no dia da data de liberação. O item é o código do produto da planilha; descrição e cliente vêm das estruturas e do faturamento, ou da OP da PKS quando o código não é conhecido.',
-   'Gráficos por dia até 62 dias de período; acima disso, por mês.']],
+   'Gráficos por dia até 62 dias de período; acima disso, por mês.',
+   'Meta de refugo: definida no Indicadores (padrão 1%). Acima dela, o número fica em vermelho em todas as telas.',
+   'Os cartões comparam com o período anterior do mesmo tamanho, logo antes do escolhido, com os mesmos filtros.',
+   'Toda linha abre o detalhe ao clicar. Colunas e painéis do Indicadores levam à tela com o detalhe aberto.',
+   'Apontamento sem quantidade de peças não entra na produção; aparece em Apontamentos › Sem quantidade para corrigir na planilha.']],
  ['Faturamento e margem',['Faturamento e MC contam só CFOP de receita.',
    'MC % = MC ÷ receita líquida (faturamento menos ICMS, PIS e COFINS).',
    'Formação de preço: ICMS por dentro; PIS e COFINS sobre o preço menos ICMS; hora máquina padrão R$ 70.']],
@@ -1825,6 +1847,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=16d9c71d3f"></script>
+<script src="modulos.js?v=2f8625e772"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>
