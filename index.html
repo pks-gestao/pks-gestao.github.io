@@ -979,6 +979,8 @@ body{background:var(--bg)}
 .regras{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
 .regra h3{margin:0 0 8px;font:700 15px var(--body)}.regra ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px;line-height:1.45}
 /* Módulo Qualidade (14/12/2026) */
+#v-qualind .neg,#v-qualprod .neg,#v-qualdef .neg,#v-pcpqual .neg{color:var(--red-ink);font-weight:600}
+.card-k small span{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit}
 .card-k b.q-txt{font-size:19px;line-height:1.25;white-space:normal}
 .fat-graf.q-ref .nfa-bar.q-ok i{background:linear-gradient(180deg,#a3a8b0,#767b83)}
 .fat-graf .nfa-bar[data-qdia]{cursor:pointer}.fat-graf .nfa-bar[data-qdia]:hover i,.fat-graf .nfa-bar[data-qdia]:focus-visible i{filter:brightness(1.15)}
@@ -1312,7 +1314,7 @@ const REGRAS=[
    'Meta de refugo: definida no Indicadores (padrão 1%). Acima dela, o número fica em vermelho em todas as telas.',
    'Os cartões comparam com o período anterior do mesmo tamanho, logo antes do escolhido, com os mesmos filtros.',
    'Toda linha abre o detalhe ao clicar. Colunas e painéis do Indicadores levam à tela com o detalhe aberto.',
-   'Apontamento sem quantidade de peças não entra na produção; aparece em Apontamentos › Sem quantidade para corrigir na planilha.']],
+   'Apontamento sem quantidade de peças não entra na produção; aparece em Apontamentos › Sem quantidade para conferir na planilha.']],
  ['Faturamento e margem',['Faturamento e MC contam só CFOP de receita.',
    'MC % = MC ÷ receita líquida (faturamento menos ICMS, PIS e COFINS).',
    'Formação de preço: ICMS por dentro; PIS e COFINS sobre o preço menos ICMS; hora máquina padrão R$ 70.']],
@@ -1847,6 +1849,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=2f8625e772"></script>
+<script src="modulos.js?v=75b71ad635"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>

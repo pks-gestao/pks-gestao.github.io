@@ -1999,7 +1999,7 @@ function renderPcpQual(){const box=$('v-pcpqual');if(qualEspera(box))return;
   const chip=(k,l,n)=>`<button type="button" data-uiset="qual_mostra" data-v="${k}" aria-pressed="${mostra===k}">${l}${n!=null?` <span class="small">${qN(n)}</span>`:''}</button>`;
   box.innerHTML=qualKpis(R,Rant,ant)+filtros+`<div class="tools"><div class="seg" role="group" aria-label="Visão">${[['lista','Lista'],['op','Por OP']].map(([k,l])=>`<button type="button" data-uiset="qual_vis" data-v="${k}" aria-pressed="${vis===k}">${l}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="Mostrar">${chip('todos','Todos')}${chip('sem','Sem quantidade',nSem)}${chip('exc','Teste NOK ou LC',nExc)}</div><button type="button" class="act" data-qualcsv="1">Excel</button>${lida}</div>`+
-    (nSem&&mostra!=='sem'?`<p class="small muted q-aviso">${qN(nSem)} apontamento${nSem===1?'':'s'} do período sem quantidade de peças: não ${nSem===1?'entra':'entram'} na produção. Corrija na planilha da qualidade.</p>`:'')+
+    (nSem&&mostra!=='sem'?`<p class="small muted q-aviso">${qN(nSem)} apontamento${nSem===1?'':'s'} do período sem quantidade de peças: não ${nSem===1?'entra':'entram'} na produção. Confira na planilha da qualidade.</p>`:'')+
     tabela('qual_'+vis+'_'+mostra,cols,rows,{...opt,porPagina:50,cls:'compacto fit',vazio:'Nenhum apontamento com esse filtro.'})}
 /* ---- Eventos do módulo ---- */
 const QPREF={qualind:'qind',qualprod:'qprod',qualdef:'qdef',pcpqual:'qual'};
