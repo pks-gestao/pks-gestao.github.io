@@ -978,6 +978,18 @@ body{background:var(--bg)}
 /* Diretrizes */
 .regras{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
 .regra h3{margin:0 0 8px;font:700 15px var(--body)}.regra ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px;line-height:1.45}
+/* Módulo Qualidade (14/12/2026) */
+.q-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:18px}
+.q-lista{display:flex;flex-direction:column}
+.q-li{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(60px,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.q-li:last-child{border-bottom:0}
+.q-nome{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.q-nome small{display:block;font-size:11.5px}
+.q-trilho{height:8px;background:var(--sunken);border-radius:99px;overflow:hidden}.q-trilho i{display:block;height:100%;background:linear-gradient(90deg,#d71f26,#a5161c);border-radius:99px}
+.q-val{text-align:right;white-space:nowrap}.q-val b{display:block;font-size:14px}.q-val small{font-size:11.5px}
+.fat-graf.q-prod .nfa-bar i{background:linear-gradient(180deg,#5b5f66,#34373c)}
+:root[data-theme="dark"] .fat-graf.q-prod .nfa-bar i{background:linear-gradient(180deg,#8a8f97,#5b5f66)}
+.fat-graf.q-ref{margin-top:18px}
+.q-det{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;padding:6px 4px}.q-det h4{margin:0 0 6px;font:700 13px var(--body)}
 </style>
 
 <div class="app">
@@ -1027,6 +1039,9 @@ body{background:var(--bg)}
   <section id="v-pcpprog" class="section" hidden></section>
   <section id="v-pcpmapa" class="section" hidden></section>
   <section id="v-pcpqual" class="section" hidden></section>
+  <section id="v-qualind" class="section" hidden></section>
+  <section id="v-qualprod" class="section" hidden></section>
+  <section id="v-qualdef" class="section" hidden></section>
   <section id="v-config" class="section" hidden></section>
   <section id="v-bloqueio" class="section" hidden></section>
 </div>
@@ -1133,6 +1148,7 @@ const IC={home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
   faturamento:'<path d="M4 5h2l2 10h10l2-7H7"/><circle cx="10" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
   estruturas:'<path d="M12 3l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4"/>',
   estoque:'<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
+  qualidade:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
   pcp:'<path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5M4 9h0"/><circle cx="17" cy="15" r="0.6"/>',
   comercial:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18M11 13v2h2v-2"/>',
   contabilidade:'<path d="M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z"/><path d="M6 19a2 2 0 0 1 2-2h11M10 8h6M10 12h4"/>'};
@@ -1140,7 +1156,8 @@ const MODS=[['home','Home',[['home','Home']]],['cadastros','Cadastros',[['-','Cl
   ['suprimentos','Suprimentos',[['-','Entradas'],['nfe','NF-e'],['custonf','Custo NF entrada'],
     ['-','Estruturas'],['estrutura','Estrutura do produto'],['roteiro','Roteiro'],['estrhist','Histórico da estrutura'],['formacao','Formação de preço'],
     ['-','Estoque'],['estoque','Estoque'],['estmov','Movimentações do estoque']]],
-  ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso'],['pcpprog','Programação'],['pcpqual','Qualidade'],['pcpmapa','MAPA PKS']]],
+  ['pcp','PCP',[['pcpvaeso','Ordens de produção Vaeso'],['pcpprog','Programação'],['pcpmapa','MAPA PKS']]],
+  ['qualidade','Qualidade',[['qualind','Indicadores'],['qualprod','Produção'],['qualdef','Defeitos'],['pcpqual','Inspeções']]],
   ['comercial','Comercial',[['orcamentos','Orçamentos'],['orcaudit','Auditoria']]],
   ['faturamento','Faturamento',[['faturamento','Faturamento'],['fpvenda','Formação de preço'],['tabpreco','Tabela de preços']]],
   ['contabilidade','Contabilidade',[['mc','MC'],['dre','DRE']]],
@@ -1268,10 +1285,12 @@ const REGRAS=[
  ['PCP',['A Vaeso cria as ordens; o PKS recebe e aponta a produção (Igual, Menos ou Mais), que vai direto para a Vaeso.',
    'Produzido igual ou acima da ordem finaliza a linha; abaixo, pergunta se encerra ou continua aberta.',
    'Liberar etiquetas é permissão própria (Configurações › Setores).',
-   'A OP da PKS (Protheus) amarrada à linha da ordem vale sobre a informada pela Vaeso.',
-   'Qualidade: as inspeções e perdas vêm da planilha da qualidade da injeção (app da qualidade no Google), lida sozinha a cada 10 minutos. A tela só mostra; corrigir é na planilha.',
-   'Perda da inspeção = soma dos refugos por tipo; sem refugo lançado, as peças reprovadas. % de perda = perdas ÷ (aprovadas + perdas).',
-   'A inspeção entra no mês da data de liberação e se liga à OP da PKS pelos 6 primeiros dígitos da ordem de produção da planilha.']],
+   'A OP da PKS (Protheus) amarrada à linha da ordem vale sobre a informada pela Vaeso.']],
+ ['Qualidade',['As inspeções e perdas vêm da planilha da qualidade da injeção (app da qualidade no Google), lida sozinha a cada 10 minutos. O sistema só mostra; corrigir é na planilha.',
+   'Produção = peças boas (aprovadas) + refugo. Refugo da inspeção = soma dos refugos por tipo; sem refugo lançado, as peças reprovadas.',
+   '% de peças boas = boas ÷ produção; % de refugo = refugo ÷ produção.',
+   'A inspeção entra no dia da data de liberação. O item é o código do produto da planilha; descrição e cliente vêm das estruturas e do faturamento, ou da OP da PKS quando o código não é conhecido.',
+   'Gráficos por dia até 62 dias de período; acima disso, por mês.']],
  ['Faturamento e margem',['Faturamento e MC contam só CFOP de receita.',
    'MC % = MC ÷ receita líquida (faturamento menos ICMS, PIS e COFINS).',
    'Formação de preço: ICMS por dentro; PIS e COFINS sobre o preço menos ICMS; hora máquina padrão R$ 70.']],
@@ -1806,6 +1825,6 @@ async function loadDb(){
 }
 renderAll();loadFiles();loadDb();
 </script>
-<script src="modulos.js?v=8970e95a1e"></script>
+<script src="modulos.js?v=4258519267"></script>
 <script src="comercial.js?v=6ae1ff3bce"></script>
 </body></html>

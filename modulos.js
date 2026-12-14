@@ -1804,73 +1804,147 @@ document.addEventListener('click',e=>{const t=e.target.closest?.('[data-mapa],[d
   if(a==='lista'){M.mapaListaAb=!M.mapaListaAb;mapaLista()}else if(a==='geral'||a==='reuniao'){m.vista(a);mapaGal()}else if(a==='mais')m.zoom(0.7);else if(a==='menos')m.zoom(1.4);
   else if(a==='fechar'){M.mapaSel=null;m.escolher(null);mapaLista();mapaFicha()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.mapaListaAb){M.mapaListaAb=false;mapaLista()}});
-/* ---------- PCP › Qualidade (pedido do Chai, 14/12/2026) ----------
+/* ---------- Módulo Qualidade (pedido do Chai, 14/12/2026) ----------
    Inspeções e perdas da planilha de qualidade da injeção ("Inpeção Final - PKS", app AppSheet). O Apps Script do Chai
    (pks-web/qualidade/sincronizar.gs) envia a cada 10 min para pks.qual_receber: qual_mes/<AAAA-MM> {linhas} e qual_cad/{cadastros,sync}.
-   Perda da inspeção = soma dos refugos por tipo; sem refugo lançado, as Peças Reprovadas. % perda = perdas ÷ (aprovadas + perdas).
-   A OP da planilha tem 11 dígitos (OP 6 + item 2 + sequência 3): os 6 primeiros ligam à OP da PKS (pcp_op, ordens Vaeso, pcp_ops.json). */
+   Produção = peças aprovadas + perdas. Perda da inspeção = soma dos refugos por tipo; sem refugo lançado, as Peças Reprovadas.
+   % boas = aprovadas ÷ produção; % refugo = perdas ÷ produção.
+   Item = Código do Produto da planilha (o mesmo código da PKS); descrição e clientes vêm das estruturas (produto acabado e
+   componentes, com os clientes do produto acabado) e do faturamento (CFOP de receita). Sem código conhecido, o cliente vem da OP
+   (pcp_op/ordens Vaeso e pcp_ops.json; os 6 primeiros dígitos da OP de 11 dígitos da planilha).
+   Telas: Indicadores (qualind), Produção (qualprod), Defeitos (qualdef) e Inspeções (pcpqual, o id da primeira versão no PCP). */
 function qualSub(){if(M.qualSub||!S.db)return;M.qualSub=true;
-  S.db.collection('qual_mes').onSnapshot(s=>{const L=[];s.docs.forEach(d=>(d.data().linhas||[]).forEach(r=>L.push(r)));M.qualLin=L;M.qualPronto=true;if(M.atual==='pcpqual')rerender()},()=>{M.qualPronto=true;if(M.atual==='pcpqual')rerender()});
-  S.db.collection('qual_cad').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.qualCad=o;if(M.atual==='pcpqual')rerender()},()=>{});
-  carregar('pcp_ops').then(()=>{if(M.atual==='pcpqual')rerender()}).catch(()=>{})}
+  const re=()=>{M._qlCache=null;if(QUAL_TELAS.includes(M.atual))rerender()};
+  S.db.collection('qual_mes').onSnapshot(s=>{const L=[];s.docs.forEach(d=>(d.data().linhas||[]).forEach(r=>L.push(r)));M.qualLin=L;M.qualPronto=true;re()},()=>{M.qualPronto=true;re()});
+  S.db.collection('qual_cad').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.qualCad=o;re()},()=>{});
+  for(const n of ['pcp_ops','estruturas','faturamento'])carregar(n).then(re).catch(()=>{})}
+const QUAL_TELAS=['qualind','qualprod','qualdef','pcpqual'];
 const qualOp6=op=>{const s=String(op||'').replace(/\D/g,'');return s.length>=9?s.slice(0,6):s};
+const qualNk=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+/* Cadastro de itens: código normalizado -> {cod, desc, cli:Set} */
+function qualItens(){const E=M.dados.estruturas,F=fatLinhas(),m={};
+  const put=(c,d,clis)=>{const k=qualNk(c);if(!k)return;const x=m[k]=m[k]||{cod:String(c),desc:'',cli:new Set()};if(!x.desc&&d)x.desc=d;for(const z of clis||[])if(z)x.cli.add(z)};
+  if(E){const P=E.produtos||{},A=E.arvore||{},D=E.descricoes||{};
+    for(const [c,p] of Object.entries(P))put(c,p.desc,p.clientes);
+    for(const top of Object.keys(P)){const vis=(p,n,seen)=>{if(n>6)return;for(const [c] of A[p]||[]){if(seen.has(c))continue;seen.add(c);put(c,D[c]||P[c]?.desc,P[top].clientes);vis(c,n+1,seen)}};vis(top,0,new Set([top]))}}
+  if(F)for(const l of F)if(tipoCfop(l.cfop).t==='Receita')put(l.cod,l.desc,[l.destNome]);
+  return m}
 function qualOps(){const m={};
   for(const o of (M.dados.pcp_ops?.ops||[]))m[o.numero]={cod:o.produto||'',desc:o.descricao||'',cli:o.cliente||''};
   for(const o of Object.values(M.vxOps||{}))for(const it of o.itens||[]){const op=(M.vxOpPks||{})[o.id+'|'+it.produto_id]?.op||it.op_pks;if(!op)continue;
     const k=qualOp6(op);m[k]={...(m[k]||{}),cod:it.sku||m[k]?.cod||'',desc:it.descricao||m[k]?.desc||'',cli:'Vaeso',oc:vxNumero(o)}}
   return m}
-function qualLinhas(){const C=M.qualCad?.cadastros||{},maq=C.maquinas||{},ops=qualOps();
-  return (M.qualLin||[]).map(r=>{const refq=(r.ref||[]).reduce((a,x)=>a+(+x[1]||0),0),perda=refq||(+r.rp||0),op6=qualOp6(r.op),o=ops[op6]||{};
-    return {...r,ap:+r.ap||0,perda,semTipo:!refq&&perda>0,op6,maqN:maq[r.maq]?'Máquina '+maq[r.maq]:(r.maq||'–'),cod:r.cod||o.cod||'',desc:o.desc||'',cli:o.cli||'',oc:o.oc||''}})}
-const qualPct=(p,a)=>p+a>0?p/(p+a):NaN;
+function qualLinhas(){
+  const chave=[M.qualLin,M.qualCad,M.dados.estruturas,fatLinhas(),M.dados.pcp_ops,M.vxOps,M.vxOpPks];
+  if(M._qlCache&&M._qlCache.k.every((v,i)=>v===chave[i]))return M._qlCache.v;
+  const C=M.qualCad?.cadastros||{},maq=C.maquinas||{},ops=qualOps(),I=qualItens();
+  const todos=new Set();for(const x of Object.values(I))x.cli.forEach(c=>todos.add(c));const nomes=[...todos];
+  const cheio=c=>{if(!c)return '';const u=c.toUpperCase();return nomes.find(n=>n.toUpperCase().includes(u))||c};
+  const v=(M.qualLin||[]).map(r=>{const refq=(r.ref||[]).reduce((a,x)=>a+(+x[1]||0),0),perda=refq||(+r.rp||0),ap=+r.ap||0,op6=qualOp6(r.op),o=ops[op6]||{};
+    const cod=r.cod||o.cod||'',it=I[qualNk(cod)];const clis=it&&it.cli.size?[...it.cli]:o.cli?[cheio(o.cli)]:[];
+    return {...r,ap,perda,prod:ap+perda,semTipo:!refq&&perda>0,op6,maqN:maq[r.maq]?'Máquina '+maq[r.maq]:(r.maq||'–'),cod,desc:it?.desc||o.desc||'',clis,cli:clis[0]||'',oc:o.oc||''}});
+  M._qlCache={k:chave,v};return v}
+const qualPc=(a,b)=>b>0?a/b:NaN;
 const qualRefTxt=r=>{const T=M.qualCad?.cadastros?.refugos||{};return (r.ref||[]).map(([c,q])=>`${T[c]||'Cód. '+c}: ${num(q,0)}`).join(' · ')||(r.semTipo?'Reprovadas: '+num(r.perda,0):'')};
-function renderPcpQual(){
-  const box=$('v-pcpqual');qualSub();
-  if(!M.qualPronto){box.innerHTML=esperando(S.db?'Carregando as inspeções da qualidade…':'Sem conexão com a base.');return}
-  ui('per_qual',()=>({de:hojeISO.slice(0,8)+'01',ate:hojeISO,modo:'mes'}));
-  const T=qualLinhas(),sync=M.qualCad?.sync,maqs=[...new Set(T.map(r=>r.maqN))].sort(COLL.compare);
-  const mq=ui('qual_maq','todos'),q=ui('b_qual',''),vis=ui('qual_vis','op');
-  const R=T.filter(r=>r.d&&noPeriodo('qual',r.d)&&(mq==='todos'||r.maqN===mq)&&casa(`${r.op} ${r.cod} ${r.desc} ${r.cli} ${r.oc} ${r.insp} ${r.maqN}`,q));
-  const ap=R.reduce((a,r)=>a+r.ap,0),pe=R.reduce((a,r)=>a+r.perda,0);
-  const atual=sync?.em?new Date(sync.em):null,velho=atual&&Date.now()-atual>40*6e4;
-  const n0=v=>num(v,0),pc=v=>isFinite(v)?pct(v):'–';
-  let cols,rows,opt;
-  if(vis==='op'){const g={};for(const r of R){const k=r.op6||'(sem OP)',x=g[k]=g[k]||{op:k,cod:r.cod,desc:r.desc,cli:r.cli,oc:r.oc,maqs:new Set(),n:0,ap:0,perda:0,ult:''};
-      x.n++;x.ap+=r.ap;x.perda+=r.perda;x.maqs.add(r.maqN);if(r.d>x.ult)x.ult=r.d;if(!x.cod&&r.cod)x.cod=r.cod}
-    rows=Object.values(g).map(x=>({...x,maqs:[...x.maqs].join(', '),pc:qualPct(x.perda,x.ap)}));const ab=ui('qual_ab','');
-    cols=[{k:'op',l:'OP',cls:()=>'mono'},{k:'cod',l:'Produto',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:x=>`<span title="${esc(x.desc)}">${esc(x.desc||'–')}</span>`},
-      {k:'cli',l:'Cliente',f:x=>esc([x.cli,x.oc].filter(Boolean).join(' · ')||'–')},{k:'maqs',l:'Máquina'},{k:'n',l:'Inspeções',num:1,f:x=>n0(x.n)},
-      {k:'ap',l:'Aprovadas',num:1,f:x=>n0(x.ap)},{k:'perda',l:'Perdas',num:1,f:x=>n0(x.perda)},{k:'pc',l:'% perda',num:1,v:x=>isFinite(x.pc)?x.pc:-1,f:x=>pc(x.pc)},{k:'ult',l:'Última inspeção',f:x=>dt(x.ult)}];
-    opt={ordem:'ult',desc:true,linha:x=>` data-qualop="${esc(x.op)}" class="row" tabindex="0" aria-expanded="${ab===x.op}" title="Ver as inspeções da OP"`,
-      depois:x=>ab!==x.op?'':`<tr class="detail"><td colspan="10">${qualDet(R.filter(r=>(r.op6||'(sem OP)')===x.op))}</td></tr>`}}
-  else if(vis==='defeito'){const Tp=M.qualCad?.cadastros?.refugos||{},g={};
-    for(const r of R){for(const [c,qq] of r.ref||[]){const x=g[c]=g[c]||{cod:c,tipo:Tp[c]||'Cód. '+c,q:0,n:0};x.q+=+qq||0;x.n++}
-      if(r.semTipo){const x=g['-']=g['-']||{cod:'–',tipo:'Reprovadas sem tipo de refugo',q:0,n:0};x.q+=r.perda;x.n++}}
-    rows=Object.values(g).map(x=>({...x,pc:pe?x.q/pe:NaN}));
-    cols=[{k:'cod',l:'Código',cls:()=>'mono'},{k:'tipo',l:'Defeito'},{k:'n',l:'Inspeções',num:1,f:x=>n0(x.n)},{k:'q',l:'Perdas',num:1,f:x=>n0(x.q)},{k:'pc',l:'% das perdas',num:1,f:x=>pc(x.pc)}];opt={ordem:'q',desc:true}}
-  else if(vis==='maq'){const g={};for(const r of R){const x=g[r.maqN]=g[r.maqN]||{maq:r.maqN,n:0,ap:0,perda:0,ops:new Set()};x.n++;x.ap+=r.ap;x.perda+=r.perda;if(r.op6)x.ops.add(r.op6)}
-    rows=Object.values(g).map(x=>({...x,ops:x.ops.size,pc:qualPct(x.perda,x.ap)}));
-    cols=[{k:'maq',l:'Máquina'},{k:'ops',l:'OPs',num:1,f:x=>n0(x.ops)},{k:'n',l:'Inspeções',num:1,f:x=>n0(x.n)},{k:'ap',l:'Aprovadas',num:1,f:x=>n0(x.ap)},{k:'perda',l:'Perdas',num:1,f:x=>n0(x.perda)},{k:'pc',l:'% perda',num:1,v:x=>isFinite(x.pc)?x.pc:-1,f:x=>pc(x.pc)}];opt={ordem:'maq'}}
+/* Filtros comuns às telas do módulo: período (padrão mês atual), máquina, cliente e busca. */
+function qualBase(k){
+  ui('per_'+k,()=>({de:hojeISO.slice(0,8)+'01',ate:hojeISO,modo:'mes'}));
+  const T=qualLinhas(),maqs=[...new Set(T.map(r=>r.maqN))].sort(COLL.compare),clientes=[...new Set(T.flatMap(r=>r.clis))].sort(COLL.compare);
+  const mq=ui(k+'_maq','todos'),cl=ui(k+'_cli','todos'),q=ui('b_'+k,'');
+  const R=T.filter(r=>r.d&&noPeriodo(k,r.d)&&(mq==='todos'||r.maqN===mq)&&(cl==='todos'||r.clis.includes(cl))&&casa(`${r.op} ${r.cod} ${r.desc} ${r.clis.join(' ')} ${r.oc} ${r.insp}`,q));
+  const sync=M.qualCad?.sync,atual=sync?.em?new Date(sync.em):null,velho=atual&&Date.now()-atual>40*6e4;
+  const filtros=`<div class="tools filtros">${periodoUI(k)}${selUI(k+'_maq',[['todos','Todas'],...maqs.map(m=>[m,m])],'Máquina')}${estCliUI(k+'_cli',clientes)}${buscaUI(k,'Item, descrição, OP ou inspetora')}</div>`;
+  const lida=`<span class="small ${velho?'neg':'muted'}">${atual?'Planilha da qualidade lida em '+atual.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(velho?' · leitura atrasada: confira o Apps Script':''):'A planilha da qualidade ainda não foi lida.'}</span>`;
+  return {T,R,filtros,lida}}
+function qualEspera(box){qualSub();if(M.qualPronto&&M.dados.estruturas&&fatLinhas())return false;
+  box.innerHTML=esperando(S.db?'Carregando as inspeções da qualidade…':'Sem conexão com a base.');return true}
+const qualSoma=L=>{const ap=L.reduce((a,r)=>a+r.ap,0),pe=L.reduce((a,r)=>a+r.perda,0);return {n:L.length,ap,pe,prod:ap+pe,pb:qualPc(ap,ap+pe),pr:qualPc(pe,ap+pe)}};
+const qN=v=>num(v,0),qP=v=>isFinite(v)?pct(v):'–';
+const qualKpis=(R)=>{const s=qualSoma(R),ops=new Set(R.map(r=>r.op6).filter(Boolean)).size,itens=new Set(R.map(r=>r.cod).filter(Boolean)).size;
+  return `<div class="cards3">${cardK('Produção',qN(s.prod)+' <small>peças</small>',`${qN(s.n)} inspeções · ${qN(ops)} OPs · ${qN(itens)} itens`,'pecas')}${cardK('Peças boas',qP(s.pb),qN(s.ap)+' peças aprovadas','ok')}${cardK('Refugo',qP(s.pr),qN(s.pe)+' peças refugadas ou reprovadas','alerta')}${cardK('Máquinas',qN(new Set(R.map(r=>r.maqN)).size),'com inspeção no período','ord')}</div>`};
+/* Colunas de produção (usadas em várias tabelas). */
+const qualColsProd=[{k:'n',l:'Inspeções',num:1,f:x=>qN(x.n)},{k:'prod',l:'Produção',num:1,f:x=>qN(x.prod)},{k:'ap',l:'Boas',num:1,f:x=>qN(x.ap)},{k:'pe',l:'Refugo',num:1,f:x=>qN(x.pe)},
+  {k:'pb',l:'% boas',num:1,v:x=>isFinite(x.pb)?x.pb:-1,f:x=>qP(x.pb)},{k:'pr',l:'% refugo',num:1,v:x=>isFinite(x.pr)?x.pr:-1,f:x=>`<span class="${x.pr>=0.02?'neg':''}">${qP(x.pr)}</span>`}];
+function qualAgrupa(R,chave,extra){const g=new Map();for(const r of R){const k=chave(r);if(k==null)continue;if(!g.has(k))g.set(k,{k,L:[],...(extra?extra(r):{})});g.get(k).L.push(r)}
+  return [...g.values()].map(x=>({...x,...qualSoma(x.L)}))}
+/* Faixas do gráfico: por dia até 62 dias de período; acima disso, por mês. */
+function qualFaixas(k,R){const p=ui('per_'+k,()=>({}));const de=p.de||(R.map(r=>r.d).sort()[0]||hojeISO),ate=(p.ate&&p.ate<hojeISO?p.ate:hojeISO);
+  const dias=Math.round((isoDe(ate)-isoDe(de))/864e5)+1,porDia=dias<=62,F=[];
+  if(porDia)for(let d=de;d<=ate;d=somaDias(d,1))F.push({de:d,ate:d,rot:String(+d.slice(8)),nome:`${DIAS_SEM[isoDe(d).getDay()]}, ${dt(d)}`});
+  else{let m=de.slice(0,7);while(m<=ate.slice(0,7)){const [a,mm]=m.split('-').map(Number);F.push({de:m+'-01',ate:isoD(new Date(a,mm,0)),rot:MESES[mm-1].slice(0,3)+(de.slice(0,4)!==ate.slice(0,4)?'/'+String(a).slice(2):''),nome:`${MESES[mm-1]}/${a}`});m=isoD(new Date(a,mm,1)).slice(0,7)}}
+  return {porDia,F:F.map(f=>({...f,...qualSoma(R.filter(r=>r.d>=f.de&&r.d<=f.ate))}))}}
+function qualGraf(tit,F,val,fmt,cls){const max=Math.max(1e-9,...F.map(f=>isFinite(val(f))?val(f):0));
+  return `<div class="nfa-painel fat-graf ${cls}"><div class="fat-graf-cab"><h3>${esc(tit)}</h3></div><div class="nfa-barras${F.length>14?' densa':''}" role="img" aria-label="${esc(tit)}">${F.map(f=>{const v=isFinite(val(f))?val(f):0;
+    return `<div class="nfa-bar" title="${esc(f.nome)}: produção ${qN(f.prod)} · boas ${qN(f.ap)} (${qP(f.pb)}) · refugo ${qN(f.pe)} (${qP(f.pr)})"><small>${f.n?fmt(v):''}</small><i style="height:${v?Math.max(2,v/max*100):0}%"></i><span>${esc(f.rot)}</span></div>`}).join('')}</div></div>`}
+const qMil=v=>!v?'0':v>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':v>=1e4?Math.round(v/1000).toLocaleString('pt-BR')+' mil':qN(v);
+/* Lista com barra (painéis do Indicadores). */
+function qualLista(tit,L,val,txt,sub,vazio){const max=Math.max(1e-9,...L.map(val));
+  return `<div class="nfa-painel q-painel"><h3>${esc(tit)}</h3>${L.length?`<div class="q-lista">${L.map(x=>`<div class="q-li"><span class="q-nome" title="${esc(x.nome)}">${esc(x.nome)}${x.det?`<small class="muted">${esc(x.det)}</small>`:''}</span><span class="q-trilho" aria-hidden="true"><i style="width:${Math.max(1,val(x)/max*100)}%"></i></span><span class="q-val"><b>${txt(x)}</b><small class="muted">${sub(x)}</small></span></div>`).join('')}</div>`:`<p class="muted small">${vazio}</p>`}</div>`}
+/* ---- Indicadores ---- */
+function renderQualInd(){const box=$('v-qualind');if(qualEspera(box))return;
+  const {R,filtros,lida}=qualBase('qind'),{porDia,F}=qualFaixas('qind',R),s=qualSoma(R),Tp=M.qualCad?.cadastros?.refugos||{};
+  const def=new Map();for(const r of R){for(const [c,q] of r.ref||[]){const x=def.get(c)||{nome:Tp[c]||'Cód. '+c,q:0,n:0};x.q+=+q||0;x.n++;def.set(c,x)}if(r.semTipo){const x=def.get('-')||{nome:'Reprovadas sem tipo de refugo',q:0,n:0};x.q+=r.perda;x.n++;def.set('-',x)}}
+  const D=[...def.values()].sort((a,b)=>b.q-a.q).slice(0,8);
+  const MQ=qualAgrupa(R,r=>r.maqN).sort((a,b)=>COLL.compare(a.k,b.k)).map(x=>({...x,nome:x.k,det:qN(x.prod)+' peças'}));
+  const IT=qualAgrupa(R,r=>r.cod||null,r=>({desc:r.desc})).filter(x=>x.pe>0).sort((a,b)=>b.pe-a.pe).slice(0,10).map(x=>({...x,nome:x.k+(x.desc?' · '+x.desc:''),det:qN(x.prod)+' produzidas'}));
+  box.innerHTML=qualKpis(R)+filtros+`<div class="tools">${lida}</div>`+
+    qualGraf(porDia?'Produção por dia':'Produção por mês',F,f=>f.prod,qMil,'q-prod')+
+    qualGraf(porDia?'% de refugo por dia':'% de refugo por mês',F,f=>f.pr,v=>qP(v),'q-ref')+
+    `<div class="q-grid">${qualLista('Principais defeitos',D,x=>x.q,x=>qN(x.q),x=>qP(qualPc(x.q,s.pe))+' do refugo','Nenhum refugo no período.')}
+    ${qualLista('Refugo por máquina',MQ,x=>isFinite(x.pr)?x.pr:0,x=>qP(x.pr),x=>qN(x.pe)+' peças','Nenhuma inspeção no período.')}
+    ${qualLista('Itens com mais refugo',IT,x=>x.pe,x=>qN(x.pe),x=>qP(x.pr),'Nenhum refugo no período.')}</div>`}
+/* ---- Produção ---- */
+function renderQualProd(){const box=$('v-qualprod');if(qualEspera(box))return;
+  const {R,filtros,lida}=qualBase('qprod'),vis=ui('qprod_vis','dia');let cols,rows,ordem='k',desc=false;
+  if(vis==='dia'){rows=qualAgrupa(R,r=>r.d);cols=[{k:'k',l:'Dia',f:x=>`${DIAS_SEM[isoDe(x.k).getDay()]}, ${dt(x.k)}`}];desc=true}
+  else if(vis==='maq'){rows=qualAgrupa(R,r=>r.maqN);cols=[{k:'k',l:'Máquina'}]}
+  else if(vis==='turno'){rows=qualAgrupa(R,r=>r.t||'–');cols=[{k:'k',l:'Turno'}]}
+  else if(vis==='cli'){rows=qualAgrupa(R,r=>r.cli||'(cliente não identificado)');cols=[{k:'k',l:'Cliente',cls:()=>'trunca',f:x=>`<span title="${esc(x.k)}">${esc(x.k)}</span>`}];ordem='prod';desc=true}
+  else{rows=qualAgrupa(R,r=>r.cod||'(sem código)',r=>({desc:r.desc,cli:r.cli}));cols=[{k:'k',l:'Item',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:x=>`<span title="${esc(x.desc)}">${esc(x.desc||'–')}</span>`},{k:'cli',l:'Cliente',cls:()=>'trunca',f:x=>`<span title="${esc(x.cli)}">${esc(x.cli||'–')}</span>`}];ordem='prod';desc=true}
+  cols=[...cols,...qualColsProd];const pre=cols.length-qualColsProd.length,s=qualSoma(R);
+  M._qualExport={nome:'qualidade-producao-'+vis,cols,rows};
+  box.innerHTML=qualKpis(R)+filtros+`<div class="tools"><div class="seg" role="group" aria-label="Agrupar por">${[['dia','Por dia'],['maq','Por máquina'],['item','Por item'],['cli','Por cliente'],['turno','Por turno']].map(([k,l])=>`<button type="button" data-uiset="qprod_vis" data-v="${k}" aria-pressed="${vis===k}">${l}</button>`).join('')}</div><button type="button" class="act" data-qualcsv="1">Excel</button>${lida}</div>`+
+    tabela('qprod_'+vis,cols,rows,{ordem,desc,porPagina:50,cls:'compacto fit',vazio:'Nenhuma inspeção com esse filtro.',
+      total:()=>`<td colspan="${pre}"><b>Total</b></td>${qualColsProd.map(c=>`<td class="num"><b>${c.f({...s,pe:s.pe})}</b></td>`).join('')}`})}
+/* ---- Defeitos ---- */
+function renderQualDef(){const box=$('v-qualdef');if(qualEspera(box))return;
+  const {R,filtros,lida}=qualBase('qdef'),Tp=M.qualCad?.cadastros?.refugos||{},s=qualSoma(R),g=new Map();
+  for(const r of R){const add=(c,nome,q)=>{const x=g.get(c)||{cod:c,tipo:nome,q:0,n:0,L:[]};x.q+=q;x.n++;x.L.push([r,q]);g.set(c,x)};
+    for(const [c,q] of r.ref||[])add(c,Tp[c]||'Cód. '+c,+q||0);if(r.semTipo)add('–','Reprovadas sem tipo de refugo',r.perda)}
+  const rows=[...g.values()].map(x=>({...x,pc:qualPc(x.q,s.pe),pp:qualPc(x.q,s.prod)})),ab=ui('qdef_ab','');
+  const cols=[{k:'cod',l:'Código',cls:()=>'mono'},{k:'tipo',l:'Defeito'},{k:'n',l:'Inspeções',num:1,f:x=>qN(x.n)},{k:'q',l:'Peças',num:1,f:x=>qN(x.q)},{k:'pc',l:'% do refugo',num:1,f:x=>qP(x.pc)},{k:'pp',l:'% da produção',num:1,f:x=>qP(x.pp)}];
+  const det=x=>{const por=(f)=>{const m=new Map();for(const [r,q] of x.L){const k=f(r);m.set(k,(m.get(k)||0)+q)}return [...m].sort((a,b)=>b[1]-a[1]).slice(0,8)};
+    const li=(t,L)=>`<div><h4>${t}</h4><table class="compacto"><tbody>${L.map(([k,q])=>`<tr><td class="trunca"><span title="${esc(k)}">${esc(k)}</span></td><td class="num">${qN(q)}</td><td class="num muted">${qP(qualPc(q,x.q))}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<tr class="detail"><td colspan="6"><div class="q-det">${li('Por máquina',por(r=>r.maqN))}${li('Por item',por(r=>(r.cod||'(sem código)')+(r.desc?' · '+r.desc:'')))}${li('Por cliente',por(r=>r.cli||'(cliente não identificado)'))}</div></td></tr>`};
+  M._qualExport={nome:'qualidade-defeitos',cols,rows};
+  box.innerHTML=qualKpis(R)+filtros+`<div class="tools"><button type="button" class="act" data-qualcsv="1">Excel</button>${lida}</div>`+
+    tabela('qdef',cols,rows,{ordem:'q',desc:true,porPagina:50,cls:'compacto fit',vazio:'Nenhum refugo com esse filtro.',
+      linha:x=>` data-qualdef="${esc(x.cod)}" class="row" tabindex="0" aria-expanded="${ab===x.cod}" title="Ver por máquina, item e cliente"`,depois:x=>ab===x.cod?det(x):''})}
+/* ---- Inspeções (por OP e lista) ---- */
+function renderPcpQual(){const box=$('v-pcpqual');if(qualEspera(box))return;
+  const {R,filtros,lida}=qualBase('qual'),vis=ui('qual_vis','op');let cols,rows,opt;
+  if(vis==='op'){rows=qualAgrupa(R,r=>r.op6||'(sem OP)',r=>({cod:r.cod,desc:r.desc,cli:r.cli,oc:r.oc})).map(x=>({...x,maqs:[...new Set(x.L.map(r=>r.maqN))].join(', '),ult:x.L.reduce((a,r)=>r.d>a?r.d:a,'')}));const ab=ui('qual_ab','');
+    cols=[{k:'k',l:'OP',cls:()=>'mono'},{k:'cod',l:'Item',cls:()=>'mono'},{k:'desc',l:'Descrição',cls:()=>'trunca',f:x=>`<span title="${esc(x.desc)}">${esc(x.desc||'–')}</span>`},
+      {k:'cli',l:'Cliente',cls:()=>'trunca',f:x=>{const t=[x.cli,x.oc].filter(Boolean).join(' · ');return `<span title="${esc(t)}">${esc(t||'–')}</span>`}},{k:'maqs',l:'Máquina'},...qualColsProd,{k:'ult',l:'Última',f:x=>dt(x.ult)}];
+    opt={ordem:'ult',desc:true,linha:x=>` data-qualop="${esc(x.k)}" class="row" tabindex="0" aria-expanded="${ab===x.k}" title="Ver as inspeções da OP"`,
+      depois:x=>ab!==x.k?'':`<tr class="detail"><td colspan="${cols.length}">${qualDet(x.L)}</td></tr>`}}
   else{rows=R;cols=qualColsInsp(true);opt={ordem:'d',desc:true}}
-  M._qualExport={nome:'qualidade-'+({op:'por-op',defeito:'por-defeito',maq:'por-maquina',insp:'inspecoes'}[vis]||vis),cols,rows};
-  box.innerHTML=`<div class="cards3">${cardK('Inspeções',n0(R.length),new Set(R.map(r=>r.op6).filter(Boolean)).size+' OPs','ord')}${cardK('Peças aprovadas',n0(ap),'','ok')}${cardK('Perdas',n0(pe),'peças refugadas ou reprovadas','alerta')}${cardK('% de perda',pc(qualPct(pe,ap)),'perdas ÷ (aprovadas + perdas)','pct')}</div>
-  <div class="tools filtros">${periodoUI('qual')}${selUI('qual_maq',[['todos','Todas'],...maqs.map(m=>[m,m])],'Máquina')}${buscaUI('qual','OP, produto, cliente ou inspetora')}</div>
-  <div class="tools"><div class="seg" role="group" aria-label="Visão">${[['op','Por OP'],['defeito','Por defeito'],['maq','Por máquina'],['insp','Inspeções']].map(([k,l])=>`<button type="button" data-uiset="qual_vis" data-v="${k}" aria-pressed="${vis===k}">${l}</button>`).join('')}</div>
-    <button type="button" class="act" data-qualcsv="1">Excel</button><span class="small ${velho?'neg':'muted'}">${atual?'Planilha da qualidade lida em '+atual.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(velho?' · leitura atrasada: confira o Apps Script':''):'A planilha da qualidade ainda não foi lida.'}</span></div>`+
-  tabela('qual_'+vis,cols,rows,{...opt,porPagina:50,cls:'compacto fit',vazio:T.length?'Nenhuma inspeção com esse filtro.':'Ainda não chegaram inspeções da planilha da qualidade.'});
-}
-function qualColsInsp(comOp){return [{k:'d',l:'Data',v:r=>r.d+r.t,f:r=>dt(r.d)},{k:'t',l:'Turno'},{k:'maqN',l:'Máquina'},...(comOp?[{k:'op',l:'OP',cls:()=>'mono'},{k:'cod',l:'Produto',cls:()=>'mono'}]:[]),
-  {k:'insp',l:'Inspetora'},{k:'ap',l:'Aprovadas',num:1,f:r=>num(r.ap,0)},{k:'perda',l:'Perdas',num:1,f:r=>num(r.perda,0)},{k:'ref',l:'Defeitos',v:qualRefTxt,cls:()=>'trunca',f:r=>{const t=qualRefTxt(r);return `<span title="${esc(t)}">${esc(t||'–')}</span>`}},
+  M._qualExport={nome:'qualidade-'+(vis==='op'?'por-op':'inspecoes'),cols,rows};
+  box.innerHTML=qualKpis(R)+filtros+`<div class="tools"><div class="seg" role="group" aria-label="Visão">${[['op','Por OP'],['insp','Inspeções']].map(([k,l])=>`<button type="button" data-uiset="qual_vis" data-v="${k}" aria-pressed="${vis===k}">${l}</button>`).join('')}</div><button type="button" class="act" data-qualcsv="1">Excel</button>${lida}</div>`+
+    tabela('qual_'+vis,cols,rows,{...opt,porPagina:50,cls:'compacto fit',vazio:'Nenhuma inspeção com esse filtro.'})}
+function qualColsInsp(comOp){return [{k:'d',l:'Data',v:r=>r.d+r.t,f:r=>dt(r.d)},{k:'t',l:'Turno'},{k:'maqN',l:'Máquina'},...(comOp?[{k:'op',l:'OP',cls:()=>'mono'},{k:'cod',l:'Item',cls:()=>'mono'},{k:'cli',l:'Cliente',cls:()=>'trunca',f:r=>`<span title="${esc(r.cli)}">${esc(r.cli||'–')}</span>`}]:[]),
+  {k:'insp',l:'Inspetora'},{k:'ap',l:'Boas',num:1,f:r=>num(r.ap,0)},{k:'perda',l:'Refugo',num:1,f:r=>num(r.perda,0)},{k:'ref',l:'Defeitos',v:qualRefTxt,cls:()=>'trunca',f:r=>{const t=qualRefTxt(r);return `<span title="${esc(t)}">${esc(t||'–')}</span>`}},
   {k:'st',l:'Status',f:r=>r.st?`<span class="pill ${/aprovad/i.test(r.st)?'p-done':/LC|condicional/i.test(r.st)?'p-warn':'p-open'}">${esc(r.st)}</span>`:'–'}]}
 function qualDet(L){const cols=qualColsInsp(false);L=[...L].sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));
   return `<table class="compacto"><thead><tr>${cols.map(c=>`<th class="${c.num?'num':''}">${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${L.map(r=>`<tr>${cols.map(c=>`<td class="${c.num?'num':''} ${c.cls?c.cls(r):''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
-document.addEventListener('click',e=>{const t=e.target.closest?.('[data-qualop],[data-qualcsv]');if(!t||M.atual!=='pcpqual')return;
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-qualop],[data-qualdef],[data-qualcsv]');if(!t||!QUAL_TELAS.includes(M.atual))return;
   if(t.dataset.qualop!==undefined){M.ui.qual_ab=M.ui.qual_ab===t.dataset.qualop?'':t.dataset.qualop;rerender();return}
+  if(t.dataset.qualdef!==undefined){M.ui.qdef_ab=M.ui.qdef_ab===t.dataset.qualdef?'':t.dataset.qualdef;rerender();return}
   const x=M._qualExport;if(!x)return;const tira=s=>String(s??'').replace(/<[^>]*>/g,'');
-  const lin=[x.cols.map(c=>c.l).join(';'),...x.rows.map(r=>x.cols.map(c=>{const v=c.k==='ref'?qualRefTxt(r):c.k==='d'||c.k==='ult'?dt(r[c.k]):c.k==='pc'?(isFinite(r.pc)?r.pc*100:''):r[c.k];
-    return typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):'"'+tira(v).replace(/"/g,'""')+'"'}).join(';'))];
+  const val=(c,r)=>c.k==='ref'?qualRefTxt(r):c.k==='d'||c.k==='ult'?dt(r[c.k]):['pb','pr','pc','pp'].includes(c.k)?(isFinite(r[c.k])?r[c.k]*100:''):c.k==='k'&&/^\d{4}-\d{2}-\d{2}$/.test(r.k)?dt(r.k):r[c.k];
+  const lin=[x.cols.map(c=>c.l).join(';'),...x.rows.map(r=>x.cols.map(c=>{const v=val(c,r);return typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):'"'+tira(v).replace(/"/g,'""')+'"'}).join(';'))];
   baixaCsv(x.nome+'.csv',String.fromCharCode(65279)+lin.join(String.fromCharCode(13,10)))});
-const RENDER={pcpqual:renderPcpQual,tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,pcpmapa:renderPcpMapa,estrhist:renderEstrHist,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
+const RENDER={qualind:renderQualInd,qualprod:renderQualProd,qualdef:renderQualDef,pcpqual:renderPcpQual,tabpreco:renderTabPreco,home:renderHome,estoque:renderEstoque,estmov:renderEstMov,fpvenda:renderFpVenda,pcpvaeso:renderPcpVaeso,pcpprog:renderPcpProg,pcpmapa:renderPcpMapa,estrhist:renderEstrHist,custonf:renderCustoNf,formacao:renderFormacao,forn:renderForn,cfop:renderCfop,faturamento:renderFaturamento,clientes:renderClientes,produtos:renderProdutos,nfe:renderNfe,estrutura:renderEstrutura,roteiro:renderRoteiro,mc:renderMC,dre:renderDRE};
 /* Telas em arquivo próprio (ex.: comercial.js) se registram aqui e usam os mesmos utilitários. */
 M.registrar=(t,f)=>{RENDER[t]=f;if(M.atual===t)f()};Object.assign(M,{cardK,KICO,brl,num,pct,COLL,esperando,baixaCsv,ui,hojeISO});
 M.atual=null;
