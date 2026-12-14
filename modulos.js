@@ -1861,7 +1861,7 @@ function qualEspera(box){qualSub();if(M.qualPronto&&M.dados.estruturas&&fatLinha
 const qualSoma=L=>{const ap=L.reduce((a,r)=>a+r.ap,0),pe=L.reduce((a,r)=>a+r.perda,0);return {n:L.length,ap,pe,prod:ap+pe,pb:qualPc(ap,ap+pe),pr:qualPc(pe,ap+pe)}};
 const qN=v=>num(v,0),qP=v=>isFinite(v)?pct(v):'–';
 const qualKpis=(R)=>{const s=qualSoma(R),ops=new Set(R.map(r=>r.op6).filter(Boolean)).size,itens=new Set(R.map(r=>r.cod).filter(Boolean)).size;
-  return `<div class="cards3">${cardK('Produção',qN(s.prod)+' <small>peças</small>',`${qN(s.n)} inspeções · ${qN(ops)} OPs · ${qN(itens)} itens`,'pecas')}${cardK('Peças boas',qP(s.pb),qN(s.ap)+' peças aprovadas','ok')}${cardK('Refugo',qP(s.pr),qN(s.pe)+' peças refugadas ou reprovadas','alerta')}${cardK('Máquinas',qN(new Set(R.map(r=>r.maqN)).size),'com inspeção no período','ord')}</div>`};
+  return `<div class="cards3">${cardK('Produção (peças)',qN(s.prod),`${qN(s.n)} inspeções · ${qN(ops)} OPs · ${qN(itens)} itens`,'pecas')}${cardK('Peças boas',qP(s.pb),qN(s.ap)+' peças aprovadas','ok')}${cardK('Refugo',qP(s.pr),qN(s.pe)+' peças refugadas ou reprovadas','alerta')}${cardK('Máquinas',qN(new Set(R.map(r=>r.maqN)).size),'com inspeção no período','ord')}</div>`};
 /* Colunas de produção (usadas em várias tabelas). */
 const qualColsProd=[{k:'n',l:'Inspeções',num:1,f:x=>qN(x.n)},{k:'prod',l:'Produção',num:1,f:x=>qN(x.prod)},{k:'ap',l:'Boas',num:1,f:x=>qN(x.ap)},{k:'pe',l:'Refugo',num:1,f:x=>qN(x.pe)},
   {k:'pb',l:'% boas',num:1,v:x=>isFinite(x.pb)?x.pb:-1,f:x=>qP(x.pb)},{k:'pr',l:'% refugo',num:1,v:x=>isFinite(x.pr)?x.pr:-1,f:x=>`<span class="${x.pr>=0.02?'neg':''}">${qP(x.pr)}</span>`}];
