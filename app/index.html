@@ -135,6 +135,22 @@ html,body{overflow-x:clip}main{touch-action:pan-y pinch-zoom;min-height:100dvh;a
 .acoes{display:flex;flex-wrap:wrap;gap:8px}.ac{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;min-height:42px;padding:10px 14px;border:1px solid var(--line);border-radius:11px;font-weight:600;font-size:14px;background:var(--panel)}.ac.prim{background:var(--esc);border-color:var(--esc);color:#fff}.ac[aria-pressed="true"]{border-color:var(--red);color:var(--red)}.ac[disabled]{opacity:.5;cursor:default}.ac:focus-visible,.abas a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .ap{background:var(--sunken);border-radius:12px;padding:12px;display:grid;gap:10px}.ap-q{display:grid;gap:4px;font-size:13px;color:var(--muted)}.ap-q input{font:600 18px var(--fonte);padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);width:100%}
 .aviso{margin:0;padding:10px 12px;border-radius:10px;background:var(--ok-bg);color:var(--pos);font-size:13.5px}.aviso.erro{background:var(--stop-bg);color:var(--neg)}
+/* Qualidade */
+.heroi b small{font-size:15px;font-weight:600;color:var(--esc-mut);margin-left:6px;letter-spacing:0}
+.heroi .ok{font-style:normal;font-weight:700;color:var(--esc-ink)}
+.kpi b.txt{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.qdata input{-webkit-appearance:none;appearance:none;border:0;background:transparent;flex:1;min-width:0;padding:10px 0;font:600 14.5px var(--fonte);color:var(--ink)}
+.qdata span{font-size:13px;color:var(--muted);white-space:nowrap}
+.ql{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ql>li{border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.ql>li.ruim{border-left-color:var(--neg)}
+.qb{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:10px 12px}
+.qb:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.qb>span:first-child{display:grid;min-width:0}.qb b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qb small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qb small.neg{color:var(--neg);font-weight:600}
+.qb .r{display:grid;justify-items:end}.qb .r b{font:700 15.5px var(--fonte)}
+.qtrilho{grid-column:1/-1;height:5px;border-radius:3px;background:var(--sunken);overflow:hidden}.qtrilho i{display:block;height:100%;background:var(--serie);opacity:.75}
+.qdet{padding:0 10px 10px;display:grid;gap:8px}.qdet .mini small.neg{color:var(--neg);font-weight:600}.qdet .mini .n{display:grid;justify-items:end}
+.conta li.neg b{color:var(--neg)}.conta li b{text-align:right;overflow-wrap:anywhere}
 </style>
 </head>
 <body>

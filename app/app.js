@@ -36,7 +36,8 @@ const DEVOL=new Set(['201','202','410','411']);
 const diasUteis=(de,ate)=>{let n=0;for(let d=de;d<=ate;d=somaDias(d,1)){const w=isoDe(d).getDay();if(w&&w<6)n++}return n};
 
 const ST={tela:'inicio',mes:HOJE.slice(0,7),fat:{esc:'mes',dev:false},cnf:{sub:null,todos:false,aberto:null},pcp:{prodz:false,aba:'abertas',aberta:null,q:'',ap:null,msg:''},
-  dados:{},custos:{},ops:null,prods:{},marcas:{},sync:null,abas:[],nome:''};
+  dados:{},custos:{},ops:null,prods:{},marcas:{},sync:null,abas:[],nome:'',
+  q:{dia:HOJE,modo:'dia',maq:null,aberto:null},qmes:{},qcad:null,qsync:null,qcfg:null};
 
 /* ---------- tema (o mesmo do site: pks_tema) ---------- */
 function aplicaTema(t){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')?.setAttribute('content',t==='dark'?'#18191c':'#f1f2f4')}
@@ -45,17 +46,19 @@ try{aplicaTema(localStorage.getItem('pks_tema')||'light')}catch{aplicaTema('ligh
 const carregar=nome=>ST.dados[nome]||(ST.dados[nome]=fetch(nome+'.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}));
 const esperando=t=>`<div class="vazio">${t}</div>`;
 const IC={lupa:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',fat:'<path d="M5 20V11M11 20V5M17 20v-6"/>',cnf:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',pcp:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h7"/>',
-  volta:'<path d="M15 6l-6 6 6 6"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',sai:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',tema:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',seta:'<path d="M9 6l6 6-6 6"/>',dev:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'};
+  volta:'<path d="M15 6l-6 6 6 6"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',sai:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',tema:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',seta:'<path d="M9 6l6 6-6 6"/>',dev:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',qual:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>'};
 const svg=(k,cl='')=>`<svg class="${cl}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
-const TELAS=[['faturamento','Faturamento','Acompanhe o desempenho do faturamento.','faturamento','fat'],['custo','Custo das entradas','Monitore o custo das matérias-primas.','custonf','cnf'],['pcp','PCP','Ordens de produção da Vaeso.','pcpvaeso','pcp']];
+const TELAS=[['faturamento','Faturamento','Acompanhe o desempenho do faturamento.','faturamento','fat'],['custo','Custo das entradas','Monitore o custo das matérias-primas.','custonf','cnf'],['pcp','PCP','Ordens de produção da Vaeso.','pcpvaeso','pcp'],
+  ['qualidade','Qualidade','Produção, peças boas e refugo do dia.',['qualind','qualprod','qualdef','pcpqual'],'qual']];
 
 /* ---------- acesso ---------- */
 async function inicia(){
   const u=await window.claude.use('user'),db=await window.claude.use('db');
+  ST.db=db;
   const me=await u.me();ST.nome=String(me.email||me.name||'').split('@')[0].split(/[._-]/)[0];ST.nome=ST.nome?ST.nome[0].toUpperCase()+ST.nome.slice(1):'';
   let liberadas=[];
   if(me.isOwner)liberadas=TELAS.map(t=>t[0]);
-  else{try{const s=await db.doc('usuarios/'+me.id).get();const reg=s.exists?s.data():null;liberadas=TELAS.filter(t=>(reg?.abas||[]).includes(t[3])).map(t=>t[0])}catch{}}
+  else{try{const s=await db.doc('usuarios/'+me.id).get();const reg=s.exists?s.data():null;liberadas=TELAS.filter(t=>[].concat(t[3]).some(a=>(reg?.abas||[]).includes(a))).map(t=>t[0])}catch{}}
   ST.abas=liberadas;
   if(liberadas.includes('custo'))db.collection('custos').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());ST.custos=o;if(ST.tela==='custo')desenha()},()=>{});
   if(liberadas.includes('pcp')){db.collection('vaeso_ops').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());ST.ops=o;if(['pcp','inicio'].includes(ST.tela))desenha()},()=>{ST.ops={};desenha()});
@@ -64,20 +67,26 @@ async function inicia(){
     db.collection('pcp_op').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());ST.opPks=o;if(['pcp','inicio'].includes(ST.tela))desenha()},()=>{});
     db.collection('pcp_linhas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());ST.marcas=o;if(['pcp','inicio'].includes(ST.tela))desenha()},()=>{});
     db.doc('meta/vaeso_sync').onSnapshot(s=>{ST.sync=s.exists?s.data():null;if(ST.tela==='pcp')desenha()},()=>{})}
+  if(liberadas.includes('qualidade')){const re=()=>{if(['qualidade','inicio'].includes(ST.tela))desenha()};
+    db.doc('qual_cad/cadastros').onSnapshot(s=>{ST.qcad=s.exists?s.data():{};re()},()=>{});
+    db.doc('qual_cad/sync').onSnapshot(s=>{ST.qsync=s.exists?s.data():null;if(ST.tela==='qualidade')desenha()},()=>{});
+    db.doc('config/qualidade').onSnapshot(s=>{ST.qcfg=s.exists?s.data():{};re()},()=>{});
+    for(const [n,k] of [['estruturas','estJ'],['pcp_ops','opsJ']])carregar(n).then(j=>{ST.dados[k]=j;ST.qdesc=null;re()}).catch(()=>{});
+    qMes(HOJE.slice(0,7))}
   addEventListener('hashchange',rota);rota();
 }
 function rota(){const h=location.hash.slice(1);ST.tela=ST.abas.includes(h)?h:'inicio';scrollTo(0,0);desenha()}
 function desenha(){
   const box=$('tela');
-  if(!ST.abas.length){box.innerHTML=topo()+esperando('<b>Seu acesso ainda não foi liberado.</b><br>Peça ao administrador do Sistema PKS para liberar Faturamento, Custo NF entrada ou Ordens de produção Vaeso.');return}
-  ({inicio:telaInicio,faturamento:telaFat,custo:telaCnf,pcp:telaPcp})[ST.tela]();mostraAba()}
+  if(!ST.abas.length){box.innerHTML=topo()+esperando('<b>Seu acesso ainda não foi liberado.</b><br>Peça ao administrador do Sistema PKS para liberar Faturamento, Custo NF entrada, Ordens de produção Vaeso ou Qualidade.');return}
+  ({inicio:telaInicio,faturamento:telaFat,custo:telaCnf,pcp:telaPcp,qualidade:telaQual})[ST.tela]();mostraAba()}
 new MutationObserver(mostraAba).observe($('tela'),{childList:true});
 
 /* ---------- topo: faixa do painel, mês, tema e sair ---------- */
-function topo(comMes,atualizado){
+function topo(comMes,atualizado,meio){
   const meses=[];for(let i=0;i<12;i++)meses.push(mesMais(HOJE.slice(0,7),-i));
   return `<header class="faixa">${ST.tela!=='inicio'?`<a class="volta" href="#inicio" aria-label="Voltar ao início">${svg('volta')}</a>`:''}<b>PAINEL PKS</b><span class="selo" aria-hidden="true">PKS</span></header>
-  <div class="barra">${comMes?`<label class="mes">${svg('cal','ic-mes')}<select id="mesSel" aria-label="Mês">${meses.map(m=>`<option value="${m}" ${m===ST.mes?'selected':''}>${mesNome(m)}</option>`).join('')}</select></label>`:'<span class="cresce"></span>'}
+  <div class="barra">${meio||(comMes?`<label class="mes">${svg('cal','ic-mes')}<select id="mesSel" aria-label="Mês">${meses.map(m=>`<option value="${m}" ${m===ST.mes?'selected':''}>${mesNome(m)}</option>`).join('')}</select></label>`:'<span class="cresce"></span>')}
   <button type="button" class="bt-ic" id="temaBt" aria-label="Trocar entre tema claro e escuro">${svg('tema')}</button><button type="button" class="bt-ic" id="sairBt" aria-label="Sair">${svg('sai')}</button></div>
   ${ST.tela==='inicio'?abas():''}${atualizado?`<p class="atual">${atualizado}</p>`:''}`;
 }
@@ -93,6 +102,7 @@ function telaInicio(){
   const box=$('tela');const linha={};
   const fj=ST.dados.fatJ;if(fj&&ST.abas.includes('faturamento')){const B=fatBase();linha.faturamento=`${brl0(B.porMes.get(HOJE.slice(0,7))||0)} em ${MESES[+HOJE.slice(5,7)-1].toLowerCase()}`}
   if(ST.ops){const ab=PCP.montar(ST.ops,ST.prods,ST.marcas,ST.opPks).filter(o=>o.abertas.length);const at=ab.filter(o=>o.prevista&&o.prevista<HOJE).length;linha.pcp=`${pl(ab.length,'ordem aberta','ordens abertas')}${at?` · ${at} atrasada${at>1?'s':''}`:''}`}
+  if(ST.abas.includes('qualidade'))linha.qualidade=qInicio();
   const hr=new Date().getHours();
   box.innerHTML=topo(false)+`<section class="ola"><span class="olho">Visão geral</span><h1>${hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite'}${ST.nome?', '+esc(ST.nome):''}</h1><p>Acesse seus indicadores e operações.</p></section>
   <div class="blocos">${TELAS.filter(t=>ST.abas.includes(t[0])).map(([k,t,d,,ic])=>`<a class="bloco" href="#${k}"><span class="bola">${svg(ic)}</span><span class="bt-t"><b>${t}</b>${svg('seta','chev')}</span><small>${d}</small>${linha[k]?`<em>${esc(linha[k])}</em>`:''}</a>`).join('')}</div>
@@ -303,6 +313,81 @@ function confirmaAp(modo){
   a.perg=true;a.qtd=c.qtd;a.erro='';a.ultima=ordemDe(r.op_id).itens.every(x=>x.k===r.k||x.sit==='finalizada');desenha();
 }
 
+/* ---------- Qualidade: produção e refugo da injeção (pedido do Chai, 14/12/2026) ----------
+   Planilha da qualidade (app da qualidade no Google), lida a cada 10 minutos; o painel só mostra. Mesmas contas do site
+   (plataforma-nf/modulos.js, Módulo Qualidade): produção = boas (aprovadas) + refugo; refugo = soma dos refugos por tipo,
+   sem refugo lançado as Peças Reprovadas; % refugo = refugo ÷ produção; meta em config/qualidade.metaRefugo (padrão 2%).
+   Abre no dia de hoje; Dia, 7 dias ou Mês até a data escolhida. Lê só os meses do período (qual_mes/<AAAA-MM>).
+   Descrição do item pelas estruturas e pelas OPs do Protheus (sem baixar o faturamento). */
+const QT={'Manhã':1,'Tarde':2,'Noite':3};
+const nk=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+const qMeta=()=>{const v=+(ST.qcfg?.metaRefugo);return isFinite(v)&&v>0&&v<1?v:0.02};
+const qRuim=p=>isFinite(p)&&p>qMeta();
+const qPct=v=>isFinite(v)?F1.format(v*100)+'%':'–';
+const qDiv=(a,b)=>b>0?a/b:NaN;
+const qNomeDia=d=>d===HOJE?'hoje':d===somaDias(HOJE,-1)?'ontem':DIAS[isoDe(d).getDay()]+', '+ddmm(d);
+function qMes(m){if(ST.qmes[m]!==undefined||!ST.db)return;ST.qmes[m]=null;
+  ST.db.doc('qual_mes/'+m).onSnapshot(s=>{ST.qmes[m]=s.exists?(s.data().linhas||[]):[];if(['qualidade','inicio'].includes(ST.tela))desenha()},()=>{ST.qmes[m]=[];if(ST.tela==='qualidade')desenha()})}
+function qDesc(){if(ST.qdesc)return ST.qdesc;const E=ST.dados.estJ,O=ST.dados.opsJ,m={},op={};const put=(c,d)=>{const k=nk(c);if(k&&d&&!(k in m))m[k]=d};
+  if(E){for(const [c,p] of Object.entries(E.produtos||{}))put(c,p.desc);for(const [c,d] of Object.entries(E.descricoes||{}))put(c,d)}
+  for(const o of O?.ops||[]){put(o.produto,o.descricao);op[o.numero]={cod:o.produto,desc:o.descricao}}
+  const r={m,op};if(E&&O)ST.qdesc=r;return r}
+const qPeriodo=()=>{const q=ST.q;return q.modo==='dia'?[q.dia,q.dia]:q.modo==='sem'?[somaDias(q.dia,-6),q.dia]:[q.dia.slice(0,8)+'01',q.dia]};
+const qMeses=(de,ate)=>{const M=[];for(let m=de.slice(0,7);m<=ate.slice(0,7);m=mesMais(m,1))M.push(m);return M};
+/* Apontamentos do período; null enquanto algum mês ainda carrega. */
+function qLinhas(de,ate){const meses=qMeses(de,ate);meses.forEach(qMes);if(meses.some(m=>!ST.qmes[m]))return null;
+  const maq=ST.qcad?.maquinas||{},{m:D,op}=qDesc();
+  return meses.flatMap(m=>ST.qmes[m]).filter(r=>r.d&&r.d>=de&&r.d<=ate).map(r=>{const refq=(r.ref||[]).reduce((a,x)=>a+(+x[1]||0),0),perda=refq||(+r.rp||0),ap=+r.ap||0;
+    const s=String(r.op||'').replace(/\D/g,''),op6=s.length>=9?s.slice(0,6):s,o=op[op6]||{},cod=r.cod||o.cod||'';
+    return {...r,ap,perda,prod:ap+perda,semTipo:!refq&&perda>0,cod,desc:D[nk(cod)]||o.desc||'',maqN:maq[r.maq]?'Máquina '+maq[r.maq]:(r.maq||'–'),op6}})}
+const qSoma=L=>{let ap=0,pe=0;for(const r of L){ap+=r.ap;pe+=r.perda}return {n:L.length,ap,pe,prod:ap+pe,pb:qDiv(ap,ap+pe),pr:qDiv(pe,ap+pe)}};
+function qDefs(L){const T=ST.qcad?.refugos||{},g=new Map();const add=(k,nome,v)=>{const x=g.get(k)||{nome,q:0};x.q+=v;g.set(k,x)};
+  for(const r of L){for(const [c,v] of r.ref||[])add(String(c),T[c]||'Cód. '+c,+v||0);if(r.semTipo)add('–','Reprovadas sem tipo',r.perda)}
+  return [...g.values()].filter(x=>x.q>0).sort((a,b)=>b.q-a.q)}
+const qRefTxt=r=>{const T=ST.qcad?.refugos||{};return (r.ref||[]).map(([c,v])=>(T[c]||'Cód. '+c)+': '+n0(v)).join(' · ')||(r.semTipo?'Reprovadas: '+n0(r.perda):'')};
+const qMaqOrd=(a,b)=>a.localeCompare(b,'pt-BR',{numeric:true});
+function qInicio(){const L=qLinhas(HOJE,HOJE);if(!L)return '';if(!L.length)return 'Nenhum apontamento hoje';const s=qSoma(L);return `Hoje: ${n0(s.prod)} peças · refugo ${qPct(s.pr)}`}
+function telaQual(){
+  const box=$('tela'),q=ST.q,[de,ate]=qPeriodo(),meta=qMeta();
+  const sync=ST.qsync?.em,velho=sync&&Date.now()-new Date(sync)>40*6e4;
+  const meio=`<label class="mes qdata">${svg('cal','ic-mes')}<input type="date" id="qDia" value="${q.dia}" max="${HOJE}" aria-label="Dia"><span>${esc(qNomeDia(q.dia))}</span></label>`;
+  const cab=topo(false,sync?`<span class="${velho?'neg':''}">Planilha lida em ${quandoTxt(sync)}${velho?' · leitura atrasada':''}</span>`:'',meio)+
+    `<div class="seg largo" role="group" aria-label="Período">${[['dia','Dia'],['sem','7 dias'],['mes','Mês']].map(([k,l])=>`<button type="button" data-qmodo="${k}" aria-pressed="${q.modo===k}">${l}</button>`).join('')}</div>`;
+  const L=qLinhas(de,ate);
+  if(!L){box.innerHTML=cab+esperando('Carregando os apontamentos da qualidade…');return}
+  const s=qSoma(L),D=qDefs(L),top=D[0],maqs=new Set(L.map(r=>r.maqN)).size;
+  const tit=q.modo==='dia'?(q.dia===HOJE?'Produção de hoje':'Produção de '+qNomeDia(q.dia)):q.modo==='sem'?`Produção de ${ddmm(de)} a ${ddmm(ate)}`:`Produção de ${MESES[+de.slice(5,7)-1].toLowerCase()}${ate<fimMes(de.slice(0,7))?' até '+ddmm(ate):''}`;
+  let h=cab+`<section class="heroi"><span class="olho">${esc(tit)}</span><b>${n0(s.prod)}<small>peças</small></b><span class="pilula">Boas <strong>${qPct(s.pb)}</strong> · Refugo <i class="${qRuim(s.pr)?'neg':'ok'}">${qPct(s.pr)}</i> · meta ${qPct(meta)}</span></section>`;
+  if(!L.length){
+    const ult=Object.values(ST.qmes).filter(Boolean).flat().map(r=>r.d).filter(d=>d&&d<de).sort().pop();
+    if(!ult)qMes(mesMais(de.slice(0,7),-1));
+    box.innerHTML=h+`<section class="cartao"><p class="mudo">Nenhum apontamento ${q.modo==='dia'?(q.dia===HOJE?'hoje ainda':'em '+qNomeDia(q.dia)):'no período'}.</p>${ult?`<button type="button" class="ac prim" data-qvai="${ult}">Ver ${esc(qNomeDia(ult))}</button>`:''}</section>`;return}
+  h+=`<div class="kpis"><div class="kpi c1"><span>Peças boas</span><b>${n0(s.ap)}</b><small>${qPct(s.pb)} da produção</small></div>
+    <div class="kpi c2"><span>Refugo</span><b class="${qRuim(s.pr)?'neg':''}">${n0(s.pe)}</b><small>${qPct(s.pr)} · meta ${qPct(meta)}</small></div>
+    <div class="kpi c3"><span>Apontamentos</span><b>${n0(s.n)}</b><small>${pl(maqs,'máquina','máquinas')}</small></div>
+    <div class="kpi c4"><span>Principal defeito</span><b class="txt">${top?esc(top.nome):'Nenhum'}</b>${top?`<small>${pl(top.q,'peça','peças')} · ${qPct(top.q/s.pe)} do refugo</small>`:''}</div></div>`;
+  /* Por dia (7 dias e Mês): tocar no dia abre o dia */
+  if(q.modo!=='dia'){const dias=[...new Set(L.map(r=>r.d))].sort().reverse(),mx=Math.max(1,...dias.map(d=>qSoma(L.filter(r=>r.d===d)).prod));
+    h+=`<section class="cartao"><div class="cab"><h2>${svg('cal','ic')}Por dia</h2><span class="mudo">toque para abrir</span></div><ul class="ql">${dias.map(d=>{const x=qSoma(L.filter(r=>r.d===d));
+      return `<li><button type="button" class="qb" data-qvai="${d}"><span><b>${esc(qNomeDia(d))}</b><small>${pl(x.n,'apontamento','apontamentos')}</small></span><span class="r"><b>${n0(x.prod)}</b><small class="${qRuim(x.pr)?'neg':''}">refugo ${qPct(x.pr)}</small></span><span class="qtrilho" aria-hidden="true"><i style="width:${Math.max(1,x.prod/mx*100)}%"></i></span></button></li>`}).join('')}</ul></section>`}
+  /* Por máquina: tocar abre os itens */
+  const M=[...new Set(L.map(r=>r.maqN))].sort(qMaqOrd),mxM=Math.max(1,...M.map(m=>qSoma(L.filter(r=>r.maqN===m)).prod));
+  h+=`<section class="cartao"><div class="cab"><h2>${svg('pcp','ic')}Por máquina</h2><span class="mudo">produção · % refugo</span></div><ul class="ql">${M.map(m=>{const Lm=L.filter(r=>r.maqN===m),x=qSoma(Lm),ab=q.maq===m,dm=qDefs(Lm)[0];
+    let det='';if(ab){const it=new Map();for(const r of Lm){const k=r.cod||'(sem código)';const o=it.get(k)||{cod:k,desc:r.desc,L:[]};o.L.push(r);it.set(k,o)}
+      det=`<ul class="mini">${[...it.values()].map(o=>({...o,...qSoma(o.L)})).sort((a,b)=>b.prod-a.prod).map(o=>`<li><span><b>${esc(o.desc||o.cod)}</b><small>${esc(o.cod)} · ${pl(o.n,'apontamento','apontamentos')}</small></span><span class="n"><b>${n0(o.prod)}</b><small class="${qRuim(o.pr)?'neg':''}">refugo ${n0(o.pe)} · ${qPct(o.pr)}</small></span></li>`).join('')}</ul>`}
+    return `<li class="${ab?'aberta':''}${qRuim(x.pr)?' ruim':''}"><button type="button" class="qb" data-qmaq="${esc(m)}" aria-expanded="${ab}"><span><b>${esc(m)}</b><small>${pl(x.n,'apontamento','apontamentos')}${dm?' · '+esc(dm.nome):''}</small></span><span class="r"><b>${n0(x.prod)}</b><small class="${qRuim(x.pr)?'neg':''}">refugo ${qPct(x.pr)}</small></span><span class="qtrilho" aria-hidden="true"><i style="width:${Math.max(1,x.prod/mxM*100)}%"></i></span></button>${det?`<div class="qdet">${det}</div>`:''}</li>`}).join('')}</ul></section>`;
+  /* Apontamentos do dia: tocar abre a ficha */
+  if(q.modo==='dia'){const A=[...L].sort((a,b)=>(QT[a.t]||9)-(QT[b.t]||9)||qMaqOrd(a.maqN,b.maqN));
+    h+=`<section class="cartao"><div class="cab"><h2>${svg('fat','ic')}Apontamentos</h2><span class="mudo">${pl(A.length,'apontamento','apontamentos')}</span></div><ul class="ql">${A.map(r=>{const ab=q.aberto===r.id,pr=qDiv(r.perda,r.prod),nok=[r.vis,r.fun,r.est,r.pnp].some(x=>/^NOK$/i.test(String(x||'').trim()));
+      const li=(n,v,cl='')=>v?`<li class="${cl}"><span>${n}</span><b>${esc(v)}</b></li>`:'';
+      return `<li class="${ab?'aberta':''}${r.perda&&qRuim(pr)?' ruim':''}"><button type="button" class="qb" data-qap="${esc(r.id)}" aria-expanded="${ab}"><span><b>${esc(r.desc||r.cod||'Item sem código')}</b><small>${esc(r.maqN)} · ${esc(r.t||'–')}${r.op6?' · OP '+esc(r.op6):''}</small></span><span class="r"><b>${r.prod?n0(r.ap):'–'}</b><small class="${r.perda&&qRuim(pr)?'neg':''}">${!r.prod?'sem quantidade':r.perda?`refugo ${n0(r.perda)} · ${qPct(pr)}`:'sem refugo'}</small></span></button>
+      ${ab?`<div class="qdet"><ul class="conta">${li('Item',r.cod)}${li('Peças boas',r.prod?n0(r.ap):'')}${li('Refugo',r.perda?n0(r.perda)+' ('+qPct(pr)+')':'')}${li('Defeitos',qRefTxt(r))}${li('Inspetora',r.insp)}${li('Matrícula',r.mat)}${li('OP',r.op)}${li('Fabricação',dt(r.df))}${li('Lote MP',r.lote)}${li('Visual / funcional',[r.vis,r.fun].filter(Boolean).join(' / '),nok?'neg':'')}${li('Estanqueidade',r.est&&r.est!=='NA'?r.est:'')}${li('Situação',nok?'Teste NOK':r.st)}</ul>${!r.prod?'<p class="mudo">Apontamento sem quantidade de peças: não entra na produção. Confira na planilha da qualidade.</p>':''}</div>`:''}</li>`}).join('')}</ul></section>`}
+  /* Defeitos */
+  if(D.length){const mx=D[0].q;h+=`<section class="cartao"><div class="cab"><h2>${svg('dev','ic')}Defeitos</h2><span class="mudo">${pl(s.pe,'peça refugada','peças refugadas')}</span></div><ul class="hbar">${D.slice(0,6).map(x=>`<li><span class="hb-n">${esc(x.nome)}</span><span class="hb-b"><i style="width:${Math.max(2,x.q/mx*100)}%"></i></span><b>${n0(x.q)} <small>${qPct(x.q/s.pe)}</small></b></li>`).join('')}</ul></section>`}
+  h+=`<p class="rodape">Planilha da qualidade, lida a cada 10 minutos. Produção = peças boas + refugo. Em vermelho, acima da meta de refugo.</p>`;
+  box.innerHTML=h;
+}
+
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{const t=e.target;
   if(t.closest('#temaBt')){const v=document.documentElement.dataset.theme==='dark'?'light':'dark';aplicaTema(v);try{localStorage.setItem('pks_tema',v)}catch{}return}
@@ -312,6 +397,10 @@ document.addEventListener('click',async e=>{const t=e.target;
   const sb=t.closest('[data-sub]');if(sb){ST.cnf.sub=sb.dataset.sub;ST.cnf.aberto=null;ST.cnf.todos=false;desenha();return}
   if(t.closest('[data-todos]')){ST.cnf.todos=!ST.cnf.todos;desenha();return}
   const cn=t.closest('[data-cnf]');if(cn){ST.cnf.aberto=ST.cnf.aberto===cn.dataset.cnf?null:cn.dataset.cnf;desenha();return}
+  const Q=ST.q,qm=t.closest('[data-qmodo]');if(qm){Q.modo=qm.dataset.qmodo;Q.maq=null;Q.aberto=null;desenha();return}
+  const qv=t.closest('[data-qvai]');if(qv){Q.dia=qv.dataset.qvai;Q.modo='dia';Q.maq=null;Q.aberto=null;desenha();scrollTo(0,0);return}
+  const qx=t.closest('[data-qmaq]');if(qx){Q.maq=Q.maq===qx.dataset.qmaq?null:qx.dataset.qmaq;desenha();return}
+  const qa=t.closest('[data-qap]');if(qa){Q.aberto=Q.aberto===qa.dataset.qap?null:qa.dataset.qap;desenha();return}
   const P=ST.pcp,pa=t.closest('[data-paba]');if(pa){P.aba=pa.dataset.paba;P.ap=null;P.aberta=null;P.msg='';desenha();return}
   if(t.closest('[data-prodz]')){P.prodz=!P.prodz;desenha();return}
   if(P.ocup)return;
@@ -337,7 +426,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='apQtd
     const L=listaAbas(),i=L.indexOf(ST.tela),tem=L[i+(dx<0?1:-1)];g.dx=dx;m.style.transform=`translateX(${dx*(tem?.6:.15)}px)`},{passive:true});
   m.addEventListener('touchend',()=>{if(!g)return;const L=listaAbas(),para=g.on&&Math.abs(g.dx)>60?L[L.indexOf(ST.tela)+(g.dx<0?1:-1)]:null;solta();if(para)location.hash='#'+para});
   m.addEventListener('touchcancel',solta)})();
-document.addEventListener('change',e=>{if(e.target.id==='mesSel'){ST.mes=e.target.value;desenha()}});
+document.addEventListener('change',e=>{if(e.target.id==='mesSel'){ST.mes=e.target.value;desenha()}
+  if(e.target.id==='qDia'){const v=e.target.value;ST.q.dia=/^\d{4}-\d{2}-\d{2}$/.test(v)&&v<=HOJE?v:HOJE;ST.q.maq=null;ST.q.aberto=null;desenha()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')desenha()});
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{}));

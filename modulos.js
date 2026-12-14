@@ -1822,7 +1822,7 @@ function qualSub(){if(M.qualSub||!S.db)return;M.qualSub=true;
   S.db.collection('qual_mes').onSnapshot(s=>{const L=[];s.docs.forEach(d=>(d.data().linhas||[]).forEach(r=>L.push(r)));M.qualLin=L;M.qualPronto=true;re()},()=>{M.qualPronto=true;re()});
   S.db.collection('qual_cad').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());M.qualCad=o;re()},()=>{});
   S.db.doc('config/qualidade').onSnapshot(s=>{M.qualCfg=s.exists?s.data():{};if(QUAL_TELAS.includes(M.atual)&&!qualFoco())rerender()},()=>{});
-  for(const n of ['pcp_ops','estruturas','faturamento'])carregar(n).then(re).catch(()=>{})}
+  for(const n of ['pcp_ops','estruturas','faturamento'])carregar(n).then(re).catch(()=>{M.qualSemArq=true;re()})}
 const qualMeta=()=>{const v=+(M.qualCfg?.metaRefugo);return isFinite(v)&&v>0&&v<1?v:0.02};
 const qualRuim=pr=>isFinite(pr)&&pr>qualMeta();
 const qualOp6=op=>{const s=String(op||'').replace(/\D/g,'');return s.length>=9?s.slice(0,6):s};
@@ -1883,7 +1883,7 @@ function qualBase(k){
   const filtros=`<div class="tools filtros">${periodoUI(k)}${selUI(k+'_maq',[['todos','Todas'],...maqs.map(m=>[m,m])],'Máquina')}${estCliUI(k+'_cli',clientes)}${buscaUI(k,'Item, descrição, OP, inspetora ou matrícula')}</div>`;
   const lida=`<span class="small ${velho?'neg':'muted'}">${atual?'Planilha da qualidade lida em '+atual.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(velho?' · leitura atrasada: confira o Apps Script':''):'A planilha da qualidade ainda não foi lida.'}</span>`;
   return {T,R,Rant,ant:{de:aDe,ate:aAte},filtros,lida}}
-function qualEspera(box){qualSub();if(M.qualPronto&&M.dados.estruturas&&fatLinhas())return false;
+function qualEspera(box){qualSub();if(M.qualPronto&&(M.qualSemArq||M.dados.estruturas&&fatLinhas()))return false;
   box.innerHTML=esperando(S.db?'Carregando os apontamentos da qualidade…':'Sem conexão com a base.');return true}
 /* Cartões: produção, % boas, % refugo (meta e comparação com o período anterior) e principal defeito. */
 function qualKpis(R,Rant,ant){const s=qualSoma(R),a=qualSoma(Rant),t=qualTop(R),meta=qualMeta(),ref=`Período anterior: ${dt(ant.de)} a ${dt(ant.ate)}`;
